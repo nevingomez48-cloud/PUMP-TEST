@@ -124,7 +124,8 @@ public class CopyEngine
             return;
         }
 
-        var (ok, err, sig) = await _executor.SellAsync(trade.Mint, tokens, cfg.SlippageBps, cfg.PriorityFee);
+        var fullExit = pos.Tokens == tokens;
+        var (ok, err, sig) = await _executor.SellAsync(trade.Mint, tokens, cfg.SlippageBps, cfg.PriorityFee, fullExit);
         if (!ok)
         {
             Emit(alias, trade, 0, $"sell error: {err}");
