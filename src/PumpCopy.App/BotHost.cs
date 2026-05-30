@@ -15,6 +15,7 @@ public class BotHost
     private readonly ConfigStore _store;
     private WalletTrackerService? _tracker;
     private CopyEngine? _engine;
+    private DemoFeed? _demo;
 
     public BotConfig Config { get; private set; }
     public PositionStore Positions { get; } = new();
@@ -54,7 +55,15 @@ public class BotHost
         }
 
         var curves = new CurveService(Pool);
-        var paper = new PaperBroker(curves.GetAsync);
+        Func<string, Task<BondingCurveAccount?>> curveSource = curves.GetAsync;
+        if (Config.DemoFeed && Config.Paper)
+        {
+            _demo = new DemoFeed();
+            _demo.Trade += (trade, leader) => _ = SafeHandleAsync(trade, leader);
+            curveSource = _demo.CurveProvider;
+        }
+
+        var paper = new PaperBroker(curveSource);
         ITradeExecutor? executor = trader == null ? null : new PumpExecutor(Pool, curves, trader);
 
         _engine = new CopyEngine(Config, Positions, paper, curves, executor);
@@ -64,6 +73,7 @@ public class BotHost
         _tracker.TradeDetected += (trade, leader) => _ = SafeHandleAsync(trade, leader);
         _tracker.ConnectionChanged += ok => ConnectionChanged?.Invoke(ok);
         await _tracker.StartAsync(Config.Leaders, Config.Rpc1, Config.UseProxy ? Config.Proxy : null);
+        _demo?.Start(Config.Leaders);
 
         Positions.Changed += () => StatsChanged?.Invoke();
         Running = true;
@@ -75,6 +85,8 @@ public class BotHost
         if (!Running)
             return;
         Running = false;
+        _demo?.Stop();
+        _demo = null;
         if (_tracker != null)
             await _tracker.StopAsync();
         _tracker = null;

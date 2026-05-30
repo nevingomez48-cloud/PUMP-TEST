@@ -71,6 +71,7 @@ public partial class MainWindow : Window
 
         ModeBadgeText.Text = _host.Config.Paper ? "PAPER" : "LIVE";
         ModeBadge.Background = _host.Config.Paper ? WarnBrush : BuyBrush;
+        VersionText.Text = "v" + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0");
         Log.Info("ui ready");
     }
 
