@@ -55,8 +55,9 @@ public partial class ConfigView : UserControl
 
     private void OnSlippageChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (SlippageLabel != null)
-            SlippageLabel.Text = $"slippage: {SlippageSlider.Value:0.#}%";
+        if (_loading || SlippageLabel == null)
+            return;
+        SlippageLabel.Text = $"slippage: {SlippageSlider.Value:0.#}%";
     }
 
     private void OnBrowseKeysClick(object sender, RoutedEventArgs e)

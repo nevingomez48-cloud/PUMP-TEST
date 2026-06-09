@@ -24,7 +24,7 @@ public class BotConfig
     public int DerivIndex { get; set; }
 
     public bool Paper { get; set; } = true;
-    public bool DemoFeed { get; set; }
+    public bool DemoFeed { get; set; } = true;
 
     // fixed | mult
     public string SizeMode { get; set; } = "fixed";

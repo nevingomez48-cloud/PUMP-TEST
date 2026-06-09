@@ -64,7 +64,21 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <TextBlock Text="Live feed" Foreground="{StaticResource Accent}" FontWeight="SemiBold" Margin="10,0" VerticalAlignment="Center"/>
-                    <DataGrid Grid.Row="1" Margin="6,0,6,6" ItemsSource="{Binding Feed}">
+                    <TextBlock Grid.Row="1" Text="feed is empty — press START: paper mode + demo feed show the whole find/copy/sell pipeline without funds"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20"
+                               TextWrapping="Wrap" TextAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Items.Count, ElementName=FeedGrid}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <DataGrid x:Name="FeedGrid" Grid.Row="1" Margin="6,0,6,6" ItemsSource="{Binding Feed}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="time" Binding="{Binding Time}" Width="64"/>
                             <DataGridTextColumn Header="leader" Binding="{Binding Leader}" Width="80"/>
