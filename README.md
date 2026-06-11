@@ -1,5 +1,7 @@
 # PumpCopy
 
+![PumpCopy](docs/screen.png)
+
 Copy trade bot for pump.fun on Solana. Windows GUI (.NET 8, WPF). Watches
 leader wallets on-chain and mirrors their bonding-curve buys and sells with
 your own wallet, with sizing rules, filters and a paper mode.
@@ -8,7 +10,13 @@ Built this because the existing copy tools were either telegram bots with
 custodial wallets or closed .exe files that want your private key over http.
 Here the key never leaves the machine and every fill is your own transaction.
 
-## What it does
+## Features
+
+Built with .NET 8 / C# / WPF (hand-rolled dark theme, no ui kits), Solnet SDK
+(Solana.Rpc, Solana.Wallet, Solana.Programs 8.7.0) for rpc, websockets and tx
+building, direct pump.fun bonding-curve program integration (instruction
+layouts ported and fixed, Trade events decoded straight from tx logs),
+xUnit for the core tests.
 
 - tracks any number of leader wallets via websocket `logsSubscribe`, decodes
   pump.fun Trade events from tx logs (exact fills, not instruction limits)
@@ -18,36 +26,78 @@ Here the key never leaves the machine and every fill is your own transaction.
   closes your ATA too
 - filters: min leader size, max our SOL, max open positions, skip migrated
   curves, optional random delay before copying
-- paper mode by default: simulated fills against the live curve with pnl
-  accounting, no keys needed
+- paper mode: simulated fills against the live curve with pnl accounting,
+  no keys needed; demo feed generates synthetic leader activity so you can
+  watch the whole find -> copy -> sell pipeline without funds
 - rpc failover between two endpoints, optional proxy for http and ws
-- dark ui with live feed, session stats and rolling file logs in `logs/`
+- live feed table, session stats (copied / skipped / errors / pnl), rolling
+  file logs in `logs/`
+- everything configured inside the app, saved to `config.json`
 
-## Quick start
+## Requirements
 
-    cd src && dotnet run --project PumpCopy.App
+- Windows 10/11 x64
+- .NET 8 Runtime — https://dotnet.microsoft.com/en-us/download/dotnet/8.0
+  (self-contained release build runs without it)
+- a Solana wallet with some SOL for trades + fees
+- an RPC endpoint: public `https://api.mainnet-beta.solana.com` works for
+  watching a couple of wallets, paid rpc (helius, triton, quicknode) once
+  you track more or trade live
+- optional: http proxy
 
-First start creates `config.json` next to the exe; everything is edited from
-the Config tab inside the app, no hand-editing.
+> **Warning:** never put your main wallet into a trading bot. Create a fresh
+> wallet, fund it only with what you are ready to lose, and use that. The bot
+> signs locally and the key never leaves your disk, but hot keys on a
+> connected windows machine are hot keys.
 
-Out of the box it runs paper mode with the demo feed, so you can watch the
-pipeline work without funds. Add leader wallets on the Main tab. When ready
-for live: switch paper off and put one base58 secret key per line into
-`keys.txt` (first key trades).
+## Installation Guide
 
-## How copies are sized
+Release (self-contained, no runtime install needed):
 
-- fixed mode: `fixedSol * leaderMult`, capped by `maxOurSol`
-- follow mode: `leaderSol * multiplier * leaderMult`, same cap
-- sells: `ourTokens * (leaderSellTokens / leaderHeldTokens)`, leader dumping
-  everything means we dump everything
+1. download `PumpCopy-win-x64-0.1.0.zip` from Releases
+2. unpack anywhere, run `PumpCopy.App.exe`
+3. first start creates `config.json` next to the exe
+4. Config tab: set RPC 1 (and RPC 2 for failover), keep paper mode checked
+   for the first run, press save
+5. Main tab: add leader wallets, press START — you should see the feed move
 
-## Build
+Going live:
 
-.NET 8 SDK, Windows (WPF).
+6. create a fresh wallet (see warning above), export its secret key, put it
+   into `keys.txt` next to the exe, one base58 key per line
+7. Config tab: uncheck paper mode, set your size / slippage / priority fee,
+   save, START again
 
-    dotnet build src/PumpCopy.sln
-    dotnet test src/PumpCopy.sln
+From source:
+
+    git clone <repo>
+    dotnet run --project src/PumpCopy.App
+
+## Usage
+
+- first run: leave paper + demo feed on. watch how leader trades turn into
+  copies, positions and pnl before risking anything
+- finding leaders: pump.fun leaderboard and trader tabs, birdeye/gmgn smart
+  money lists, solscan top traders on tokens that actually ran. good signs:
+  early entries, staged sells, holds longer than 30s, winrate over ~50%
+  across 20+ trades. avoid wallets that buy and dump in one tx, that is
+  bundler noise, not a trader
+- finding tokens: you don't. the leader picks the token, that is the point.
+  but watch what your leaders touch — if a wallet keeps hitting migrated
+  gems, raise max positions and lower min leader SOL
+- min leader SOL: keeps dust and wash trades out of your feed. 0.5-1 SOL is
+  a sane default on mainnet leaders
+- slippage: 3-5% on calm mints, 10-15% when you copy fast wallets into thin
+  curves; priority fee high/turbo when the network is congested, otherwise
+  your copy lands two candles late
+- per-leader multiplier: 1.0 for proven wallets, 0.2-0.5 while you test a
+  new one
+- keep "skip migrated curves" on in v0.1: the bot cannot sell on PumpSwap
+  yet, so entering migrated coins is donation
+- copy sells proportional means a leader trimming 30% trims 30% of your
+  bag; leader dumping everything dumps everything
+- something looks wrong: set log level dbg in Config and read
+  `logs/pumpcopy-*.log`, every rpc failure and tx signature is in there
 
 ## Known issues
 
@@ -58,6 +108,16 @@ for live: switch paper off and put one base58 secret key per line into
 - public rpc websockets rate-limit hard; use a paid rpc if you track more
   than a few wallets
 - seeds mode stores the mnemonic in config.json plaintext. use keys mode
+
+## Disclaimer
+
+Memecoin trading on pump.fun is extremely high risk. Most tokens go to zero,
+copy trading a profitable wallet does not make you profitable, and slippage,
+mev and failed txs eat more than people expect. This software is automation,
+not financial advice, and comes with no warranty of any kind — see the
+license. You are the only person responsible for the keys you load into it
+and the trades it sends with them. If you cannot afford to lose the money,
+do not put it in the wallet file.
 
 ## License
 
