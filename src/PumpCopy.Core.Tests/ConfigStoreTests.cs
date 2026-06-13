@@ -13,7 +13,7 @@ public class ConfigStoreTests
         var path = TempPath();
         var cfg = new BotConfig
         {
-            Rpc1 = "https://rpc1.example.com",
+            Rpcs = new List<string> { "https://rpc1.example.com" },
             FixedSol = 0.25m,
             SlippageBps = 750,
             Paper = false,
@@ -26,7 +26,7 @@ public class ConfigStoreTests
         new ConfigStore(path).Save(cfg);
         var loaded = new ConfigStore(path).Load();
 
-        Assert.Equal("https://rpc1.example.com", loaded.Rpc1);
+        Assert.Equal("https://rpc1.example.com", loaded.Rpcs[0]);
         Assert.Equal(0.25m, loaded.FixedSol);
         Assert.Equal(750, loaded.SlippageBps);
         Assert.False(loaded.Paper);
@@ -43,7 +43,7 @@ public class ConfigStoreTests
 
         var loaded = new ConfigStore(path).Load();
 
-        Assert.Equal("https://x", loaded.Rpc1);
+        Assert.Equal("https://x", loaded.Rpcs[0]);
         Assert.Equal(0, loaded.SlippageBps);
         Assert.True(loaded.Paper);
         Assert.Equal(0.1m, loaded.FixedSol);
@@ -58,7 +58,7 @@ public class ConfigStoreTests
 
         var loaded = new ConfigStore(path).Load();
 
-        Assert.Equal(new BotConfig().Rpc1, loaded.Rpc1);
+        Assert.Equal(new BotConfig().Rpcs[0], loaded.Rpcs[0]);
         File.Delete(path);
         File.Delete(path + ".bad");
     }

@@ -12,16 +12,19 @@ public class BotConfig
 {
     public int Version { get; set; } = 1;
 
-    public string Rpc1 { get; set; } = "https://api.mainnet-beta.solana.com";
-    public string Rpc2 { get; set; } = "";
+    public List<string> Rpcs { get; set; } = new() { "https://api.mainnet-beta.solana.com" };
     public bool UseProxy { get; set; }
-    public string Proxy { get; set; } = "";
+    // socks5://host:port or socks5://user:pass@host:port
+    public List<string> Proxies { get; set; } = new();
+    public int ActiveProxy { get; set; }
 
     // keys | seeds
     public string KeyMode { get; set; } = "keys";
     public string KeyFile { get; set; } = "keys.txt";
     public string Mnemonic { get; set; } = "";
     public int DerivIndex { get; set; }
+    public int TradingWallet { get; set; }
+    public bool MaskKeys { get; set; } = true;
 
     public bool Paper { get; set; } = true;
     public bool DemoFeed { get; set; } = true;

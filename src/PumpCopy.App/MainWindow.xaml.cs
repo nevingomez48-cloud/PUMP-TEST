@@ -22,7 +22,6 @@ public partial class MainWindow : Window
     private readonly BotHost _host;
     private readonly MainViewModel _vm = new();
     private readonly DispatcherTimer _statusTimer;
-    private readonly ConfigView _configView;
     private bool _starting;
 
     private static readonly SolidColorBrush InfoBrush = new(Color.FromRgb(0xD6, 0xD9, 0xDD));
@@ -42,8 +41,9 @@ public partial class MainWindow : Window
         Log.Entry += OnLogEntry;
 
         MainHost.Content = new MainView { DataContext = _vm };
-        _configView = new ConfigView(_host);
-        ConfigHost.Content = _configView;
+        WalletHost.Content = new WalletView(_host);
+        ConnectionHost.Content = new ConnectionView(_host);
+        TradingHost.Content = new TradingView(_host);
         _vm.SyncLeaders(_host.Config.Leaders);
         _vm.AddLeaderRequested += OnAddLeader;
         _vm.RemoveLeaderRequested += OnRemoveLeader;

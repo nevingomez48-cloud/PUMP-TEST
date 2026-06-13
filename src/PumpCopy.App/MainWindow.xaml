@@ -36,8 +36,14 @@
             <TabItem Header="Main">
                 <ContentControl x:Name="MainHost"/>
             </TabItem>
-            <TabItem Header="Config">
-                <ContentControl x:Name="ConfigHost"/>
+            <TabItem Header="Wallet">
+                <ContentControl x:Name="WalletHost"/>
+            </TabItem>
+            <TabItem Header="Connection">
+                <ContentControl x:Name="ConnectionHost"/>
+            </TabItem>
+            <TabItem Header="Trading">
+                <ContentControl x:Name="TradingHost"/>
             </TabItem>
         </TabControl>
 

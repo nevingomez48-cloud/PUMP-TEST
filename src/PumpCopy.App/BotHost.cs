@@ -41,16 +41,16 @@ public class BotHost
         Log.FileEnabled = Config.Logging;
         Log.Info($"starting, mode={(Config.Paper ? "paper" : "live")}, leaders={Config.Leaders.Count(l => l.Enabled)}");
 
-        Pool = new RpcPool(new[] { Config.Rpc1, Config.Rpc2 }, Config.UseProxy ? Config.Proxy : null);
+        Pool = new RpcPool(Config.Rpcs, ProxyUrl());
         if (!await Pool.ProbeAsync())
-            return "both rpc endpoints unreachable";
+            return "all rpc endpoints unreachable";
 
         Account? trader = null;
         if (!Config.Paper)
         {
             trader = LoadTrader();
             if (trader == null)
-                return "no trading key loaded (check config / key file)";
+                return "no trading key loaded (check wallet tab / key file)";
             Log.Info($"trader: {trader.PublicKey.Key[..8]}...");
         }
 
@@ -72,7 +72,7 @@ public class BotHost
         _tracker = new WalletTrackerService(Pool);
         _tracker.TradeDetected += (trade, leader) => _ = SafeHandleAsync(trade, leader);
         _tracker.ConnectionChanged += ok => ConnectionChanged?.Invoke(ok);
-        await _tracker.StartAsync(Config.Leaders, Config.Rpc1, Config.UseProxy ? Config.Proxy : null);
+        await _tracker.StartAsync(Config.Leaders, Config.Rpcs[0], ProxyUrl());
         _demo?.Start(Config.Leaders);
 
         Positions.Changed += () => StatsChanged?.Invoke();
@@ -126,16 +126,35 @@ public class BotHost
             if (Config.KeyMode == "seeds" && !string.IsNullOrWhiteSpace(Config.Mnemonic))
                 return KeyFileLoader.FromMnemonic(Config.Mnemonic, Config.DerivIndex);
 
-            var path = Config.KeyFile;
-            if (!Path.IsPathRooted(path))
-                path = Path.Combine(AppContext.BaseDirectory, path);
-            return KeyFileLoader.LoadKeys(path).FirstOrDefault();
+            var wallets = WalletStore.Load(WalletStore.ResolvePath(Config.KeyFile));
+            if (wallets.Count == 0)
+                return null;
+            var idx = Math.Min(Config.TradingWallet, wallets.Count - 1);
+            return wallets[idx];
         }
         catch (Exception ex)
         {
             Log.Err($"key load: {ex.Message}");
             return null;
         }
+    }
+
+    public string? ProxyUrl()
+        => Config.UseProxy && Config.Proxies.Count > 0
+            ? Config.Proxies[Math.Min(Config.ActiveProxy, Config.Proxies.Count - 1)]
+            : null;
+
+    // short-lived pool for ui actions while the bot is stopped
+    public async Task<Dictionary<string, double>> GetBalancesAsync(IEnumerable<string> pubkeys)
+    {
+        var result = new Dictionary<string, double>();
+        var pool = Pool ?? new RpcPool(Config.Rpcs, ProxyUrl());
+        foreach (var key in pubkeys)
+        {
+            var res = await pool.CallAsync(cl => cl.GetBalanceAsync(key), "getBalance");
+            result[key] = res.WasSuccessful && res.Result?.Value != null ? res.Result.Value / 1e9 : double.NaN;
+        }
+        return result;
     }
 
     private static LogLevel ParseLevel(string s) => s.ToLowerInvariant() switch

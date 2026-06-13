@@ -65,5 +65,13 @@ public class ConfigStore
         if (cfg.MaxPositions < 1) cfg.MaxPositions = 1;
         if (cfg.DelayMs < 0) cfg.DelayMs = 0;
         cfg.Leaders ??= new List<LeaderConfig>();
+        cfg.Rpcs ??= new List<string>();
+        cfg.Rpcs.RemoveAll(r => string.IsNullOrWhiteSpace(r));
+        if (cfg.Rpcs.Count == 0)
+            cfg.Rpcs.Add("https://api.mainnet-beta.solana.com");
+        cfg.Proxies ??= new List<string>();
+        cfg.Proxies.RemoveAll(p => string.IsNullOrWhiteSpace(p));
+        if (cfg.ActiveProxy < 0 || cfg.ActiveProxy >= cfg.Proxies.Count) cfg.ActiveProxy = 0;
+        if (cfg.TradingWallet < 0) cfg.TradingWallet = 0;
     }
 }

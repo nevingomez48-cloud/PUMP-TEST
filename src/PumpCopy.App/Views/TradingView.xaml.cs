@@ -1,19 +1,18 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Win32;
 using PumpCopy.Core.Config;
 
 namespace PumpCopy.App.Views;
 
-public partial class ConfigView : UserControl
+public partial class TradingView : UserControl
 {
     private readonly BotHost _host;
     private bool _loading;
 
     private static readonly ulong[] FeePresets = { 50_000, 100_000, 500_000, 1_000_000 };
 
-    public ConfigView(BotHost host)
+    public TradingView(BotHost host)
     {
         InitializeComponent();
         _host = host;
@@ -23,17 +22,6 @@ public partial class ConfigView : UserControl
     public void LoadFrom(BotConfig c)
     {
         _loading = true;
-        KeysRadio.IsChecked = c.KeyMode != "seeds";
-        SeedsRadio.IsChecked = c.KeyMode == "seeds";
-        KeyFileBox.Text = c.KeyFile;
-        MnemonicBox.Text = c.Mnemonic;
-        DerivBox.Text = c.DerivIndex.ToString();
-
-        Rpc1Box.Text = c.Rpc1;
-        Rpc2Box.Text = c.Rpc2;
-        UseProxyCheck.IsChecked = c.UseProxy;
-        ProxyBox.Text = c.Proxy;
-
         PaperCheck.IsChecked = c.Paper;
         SizeModeCombo.SelectedIndex = c.SizeMode == "mult" ? 1 : 0;
         FeeCombo.SelectedIndex = FeePresets.ToList().IndexOf(c.PriorityFee) is var i and >= 0 ? i : 1;
@@ -60,13 +48,6 @@ public partial class ConfigView : UserControl
         SlippageLabel.Text = $"slippage: {SlippageSlider.Value:0.#}%";
     }
 
-    private void OnBrowseKeysClick(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog { Filter = "text files|*.txt|all files|*.*", Title = "keys file" };
-        if (dlg.ShowDialog() == true)
-            KeyFileBox.Text = dlg.FileName;
-    }
-
     private void OnReloadClick(object sender, RoutedEventArgs e)
     {
         LoadFrom(_host.Config);
@@ -76,17 +57,6 @@ public partial class ConfigView : UserControl
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
         var c = _host.Config;
-
-        c.KeyMode = SeedsRadio.IsChecked == true ? "seeds" : "keys";
-        c.KeyFile = KeyFileBox.Text.Trim();
-        c.Mnemonic = MnemonicBox.Text.Trim();
-        c.DerivIndex = ParseInt(DerivBox.Text, 0);
-
-        c.Rpc1 = Rpc1Box.Text.Trim();
-        c.Rpc2 = Rpc2Box.Text.Trim();
-        c.UseProxy = UseProxyCheck.IsChecked == true;
-        c.Proxy = ProxyBox.Text.Trim();
-
         c.Paper = PaperCheck.IsChecked == true;
         c.SizeMode = SizeModeCombo.SelectedIndex == 1 ? "mult" : "fixed";
         c.PriorityFee = FeeCombo.SelectedIndex is >= 0 and < 4 ? FeePresets[FeeCombo.SelectedIndex] : 100_000;
@@ -104,16 +74,10 @@ public partial class ConfigView : UserControl
         c.LogLevel = LevelCombo.SelectedIndex switch { 0 => "dbg", 2 => "warn", 3 => "err", _ => "info" };
         c.DemoFeed = DemoFeedCheck.IsChecked == true;
 
-        if (string.IsNullOrWhiteSpace(c.Rpc1))
-        {
-            MessageBox.Show("RPC 1 is empty", "PumpCopy", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
         _host.ApplyConfig(c);
         _host.SaveConfig();
         SavedHint.Text = $"saved {DateTime.Now:HH:mm:ss}";
-        Core.Logging.Log.Info("config saved");
+        Core.Logging.Log.Info("trading config saved");
     }
 
     private static decimal ParseDec(string s, decimal def)
