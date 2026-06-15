@@ -127,12 +127,17 @@ public partial class WalletView : UserControl
 
     private void OnModeChanged(object sender, RoutedEventArgs e)
     {
+        // radio fires during InitializeComponent, before _host is set
+        if (_host == null)
+            return;
         SeedsPanel.Visibility = SeedsRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         LoadRows();
     }
 
     private void OnShowKeysChanged(object sender, RoutedEventArgs e)
     {
+        if (ShowKeysCheck == null)
+            return;
         foreach (var r in _rows)
             r.ShowFull = ShowKeysCheck.IsChecked == true;
     }

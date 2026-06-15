@@ -39,7 +39,7 @@ public class ConfigStoreTests
     public void Load_PartialJson_FillsDefaults()
     {
         var path = TempPath();
-        File.WriteAllText(path, "{ \"rpc1\": \"https://x\", \"slippageBps\": -5 }");
+        File.WriteAllText(path, "{ \"rpcs\": [ \"https://x\" ], \"slippageBps\": -5 }");
 
         var loaded = new ConfigStore(path).Load();
 
