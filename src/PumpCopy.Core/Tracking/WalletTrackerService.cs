@@ -78,6 +78,8 @@ public class WalletTrackerService
         if (string.IsNullOrEmpty(sig))
             return;
 
+        Logging.Log.Dbg($"ws mention from {(_leaders.TryGetValue(leader, out var lc) ? lc.AliasOrAddr() : leader[..8])}: {sig[..Math.Min(12, sig.Length)]}");
+
         lock (_seen)
         {
             if (!_seen.Add(sig))
@@ -104,10 +106,18 @@ public class WalletTrackerService
                 return;
             }
 
-            foreach (var trade in TradeDecoder.Decode(res.Result, sig))
+            var mine = TradeDecoder.Decode(res.Result, sig)
+                .Where(t => string.Equals(t.Trader, leader, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (mine.Count == 0)
             {
-                if (!string.Equals(trade.Trader, leader, StringComparison.OrdinalIgnoreCase))
-                    continue;
+                Logging.Log.Dbg($"tx {sig[..Math.Min(12, sig.Length)]}: no pump trade event for this wallet");
+                return;
+            }
+
+            foreach (var trade in mine)
+            {
                 if (!_leaders.TryGetValue(leader, out var cfg))
                     continue;
 

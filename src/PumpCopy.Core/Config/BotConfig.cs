@@ -18,11 +18,7 @@ public class BotConfig
     public List<string> Proxies { get; set; } = new();
     public int ActiveProxy { get; set; }
 
-    // keys | seeds
-    public string KeyMode { get; set; } = "keys";
     public string KeyFile { get; set; } = "keys.txt";
-    public string Mnemonic { get; set; } = "";
-    public int DerivIndex { get; set; }
     public int TradingWallet { get; set; }
     public bool MaskKeys { get; set; } = true;
 

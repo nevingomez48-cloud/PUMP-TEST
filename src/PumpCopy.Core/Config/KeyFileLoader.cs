@@ -53,10 +53,4 @@ public static class KeyFileLoader
 
         return result;
     }
-
-    public static Account FromMnemonic(string mnemonic, int index)
-    {
-        var wallet = new Wallet(mnemonic.Trim(), WordList.English);
-        return index <= 0 ? wallet.Account : wallet.GetAccount(index);
-    }
 }

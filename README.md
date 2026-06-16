@@ -107,7 +107,6 @@ From source:
   balance diffs
 - public rpc websockets rate-limit hard; use a paid rpc if you track more
   than a few wallets
-- seeds mode stores the mnemonic in config.json plaintext. use keys mode
 
 ## Disclaimer
 

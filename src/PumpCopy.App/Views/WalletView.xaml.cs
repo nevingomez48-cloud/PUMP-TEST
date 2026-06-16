@@ -40,7 +40,7 @@ public class WalletRowVm : ViewModelBase
         set { Set(ref _showFull, value); OnPropertyChanged(nameof(KeyDisplay)); }
     }
 
-    public string KeyDisplay => string.IsNullOrEmpty(Secret) ? "(derived)" : ShowFull ? Secret : WalletStore.Mask(Secret);
+    public string KeyDisplay => string.IsNullOrEmpty(Secret) ? "-" : ShowFull ? Secret : WalletStore.Mask(Secret);
 
     public event Action<WalletRowVm>? TradingPicked;
 }
@@ -55,26 +55,13 @@ public partial class WalletView : UserControl
         InitializeComponent();
         _host = host;
         WalletGrid.ItemsSource = _rows;
-
-        KeysRadio.IsChecked = host.Config.KeyMode != "seeds";
-        SeedsRadio.IsChecked = host.Config.KeyMode == "seeds";
-        MnemonicBox.Text = host.Config.Mnemonic;
-        DerivBox.Text = host.Config.DerivIndex.ToString();
         ShowKeysCheck.IsChecked = !host.Config.MaskKeys;
-
         LoadRows();
     }
 
     private void LoadRows()
     {
         _rows.Clear();
-        if (SeedsRadio.IsChecked == true)
-        {
-            if (!string.IsNullOrWhiteSpace(_host.Config.Mnemonic))
-                DeriveSeedWallet();
-            return;
-        }
-
         var path = WalletStore.ResolvePath(_host.Config.KeyFile);
         if (!File.Exists(path))
             return;
@@ -109,29 +96,6 @@ public partial class WalletView : UserControl
         {
             return false;
         }
-    }
-
-    private void DeriveSeedWallet()
-    {
-        try
-        {
-            var acc = KeyFileLoader.FromMnemonic(MnemonicBox.Text, int.TryParse(DerivBox.Text, out var i) ? i : 0);
-            var row = new WalletRowVm { PubKey = acc.PublicKey.Key, IsTrading = true };
-            _rows.Add(row);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"bad mnemonic: {ex.Message}", "PumpCopy", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private void OnModeChanged(object sender, RoutedEventArgs e)
-    {
-        // radio fires during InitializeComponent, before _host is set
-        if (_host == null)
-            return;
-        SeedsPanel.Visibility = SeedsRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        LoadRows();
     }
 
     private void OnShowKeysChanged(object sender, RoutedEventArgs e)
@@ -200,30 +164,14 @@ public partial class WalletView : UserControl
         }
     }
 
-    private void OnDeriveClick(object sender, RoutedEventArgs e)
-    {
-        _rows.Clear();
-        DeriveSeedWallet();
-    }
-
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
         var c = _host.Config;
-        c.KeyMode = SeedsRadio.IsChecked == true ? "seeds" : "keys";
-        c.Mnemonic = MnemonicBox.Text.Trim();
-        c.DerivIndex = int.TryParse(DerivBox.Text, out var i) ? i : 0;
         c.MaskKeys = ShowKeysCheck.IsChecked != true;
 
-        if (c.KeyMode == "keys")
-        {
-            var secrets = _rows.Select(r => r.Secret).Where(s => s.Length > 0).ToList();
-            WalletStore.Save(WalletStore.ResolvePath(c.KeyFile), secrets);
-            c.TradingWallet = Math.Max(0, _rows.ToList().FindIndex(r => r.IsTrading));
-        }
-        else
-        {
-            c.TradingWallet = 0;
-        }
+        var secrets = _rows.Select(r => r.Secret).Where(s => s.Length > 0).ToList();
+        WalletStore.Save(WalletStore.ResolvePath(c.KeyFile), secrets);
+        c.TradingWallet = Math.Max(0, _rows.ToList().FindIndex(r => r.IsTrading));
 
         _host.ApplyConfig(c);
         _host.SaveConfig();

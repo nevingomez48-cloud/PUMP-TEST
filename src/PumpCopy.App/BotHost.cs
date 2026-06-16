@@ -123,9 +123,6 @@ public class BotHost
     {
         try
         {
-            if (Config.KeyMode == "seeds" && !string.IsNullOrWhiteSpace(Config.Mnemonic))
-                return KeyFileLoader.FromMnemonic(Config.Mnemonic, Config.DerivIndex);
-
             var wallets = WalletStore.Load(WalletStore.ResolvePath(Config.KeyFile));
             if (wallets.Count == 0)
                 return null;
