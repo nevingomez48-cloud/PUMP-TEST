@@ -1,4 +1,5 @@
-using PumpCopy.Core.Pump;
+using Solgrid.Pumpfun.Accounts;
+using Solgrid.Pumpfun.Math;
 
 namespace PumpCopy.Core.Copy;
 
@@ -10,9 +11,9 @@ public record PaperFill(bool Ok, string? Error, ulong SolLamports, ulong Tokens,
 // simulated fills against the live curve, no wallet needed
 public class PaperBroker
 {
-    private readonly Func<string, Task<BondingCurveAccount?>> _curves;
+    private readonly Func<string, Task<BondingCurve?>> _curves;
 
-    public PaperBroker(Func<string, Task<BondingCurveAccount?>> curves)
+    public PaperBroker(Func<string, Task<BondingCurve?>> curves)
     {
         _curves = curves;
     }
@@ -25,11 +26,11 @@ public class PaperBroker
         if (curve.Complete)
             return PaperFill.Fail("migrated");
 
-        var tokens = CurveMath.QuoteBuyTokens(curve.VirtualSolReserves, curve.VirtualTokenReserves, solIn);
+        var tokens = BondingMath.QuoteBuyTokens(curve.VirtualQuoteReserves, curve.VirtualTokenReserves, solIn);
         if (tokens == 0)
             return PaperFill.Fail("quote zero");
 
-        var price = CurveMath.SpotPriceSol(curve.VirtualSolReserves, curve.VirtualTokenReserves);
+        var price = BondingMath.SpotPrice(curve.VirtualQuoteReserves, curve.VirtualTokenReserves);
         return new PaperFill(true, null, solIn, tokens, price);
     }
 
@@ -39,11 +40,11 @@ public class PaperBroker
         if (curve == null)
             return PaperFill.Fail("curve not found");
 
-        var sol = CurveMath.QuoteSellSol(curve.VirtualSolReserves, curve.VirtualTokenReserves, tokensIn);
+        var sol = BondingMath.QuoteSellQuote(curve.VirtualQuoteReserves, curve.VirtualTokenReserves, tokensIn);
         if (sol == 0)
             return PaperFill.Fail("quote zero");
 
-        var price = CurveMath.SpotPriceSol(curve.VirtualSolReserves, curve.VirtualTokenReserves);
+        var price = BondingMath.SpotPrice(curve.VirtualQuoteReserves, curve.VirtualTokenReserves);
         return new PaperFill(true, null, sol, tokensIn, price);
     }
 }

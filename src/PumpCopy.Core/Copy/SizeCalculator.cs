@@ -1,6 +1,6 @@
 using PumpCopy.Core.Config;
-using PumpCopy.Core.Pump;
 using PumpCopy.Core.Tracking;
+using Solgrid.Pumpfun.Events;
 
 namespace PumpCopy.Core.Copy;
 
@@ -22,7 +22,7 @@ public static class SizeCalculator
     }
 
     // proportional to what the leader is exiting; full exit -> sell everything
-    public static ulong SellTokens(LeaderTrade trade, Position pos)
+    public static ulong SellTokens(TradeEvent trade, Position pos)
     {
         if (pos.Tokens == 0)
             return 0;

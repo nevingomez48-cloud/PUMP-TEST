@@ -1,6 +1,7 @@
 using PumpCopy.Core.Config;
 using PumpCopy.Core.Pump;
 using PumpCopy.Core.Tracking;
+using Solgrid.Pumpfun.Events;
 
 namespace PumpCopy.Core.Copy;
 
@@ -10,10 +11,10 @@ public class CopyEngine
     private readonly PositionStore _positions;
     private readonly PaperBroker _paper;
     private readonly CurveService _curves;
-    private readonly ITradeExecutor? _executor;
     private readonly Random _rnd = new();
 
     public BotConfig Config { get; set; }
+    public ITradeExecutor? Executor { get; set; }
     public event Action<CopyRecord>? Executed;
 
     public CopyEngine(BotConfig cfg, PositionStore positions, PaperBroker paper, CurveService curves, ITradeExecutor? executor)
@@ -22,10 +23,10 @@ public class CopyEngine
         _positions = positions;
         _paper = paper;
         _curves = curves;
-        _executor = executor;
+        Executor = executor;
     }
 
-    public async Task HandleAsync(LeaderTrade trade, LeaderConfig leader)
+    public async Task HandleAsync(TradeEvent trade, LeaderConfig leader)
     {
         var cfg = Config;
         var alias = leader.AliasOrAddr();
@@ -39,8 +40,9 @@ public class CopyEngine
             await HandleSellAsync(trade, leader, alias, cfg);
     }
 
-    private async Task HandleBuyAsync(LeaderTrade trade, LeaderConfig leader, string alias, BotConfig cfg)
+    private async Task HandleBuyAsync(TradeEvent trade, LeaderConfig leader, string alias, BotConfig cfg)
     {
+        var mint = trade.Mint.Key;
         double leaderSol = trade.SolAmount / 1e9;
 
         if (trade.SolAmount < (ulong)(cfg.MinLeaderSol * 1e9m))
@@ -49,7 +51,7 @@ public class CopyEngine
             return;
         }
 
-        var pos = _positions.Get(trade.Mint);
+        var pos = _positions.Get(mint);
         if (pos == null && _positions.Open.Count >= cfg.MaxPositions)
         {
             Emit(alias, trade, 0, $"skipped: max positions {cfg.MaxPositions}");
@@ -58,7 +60,7 @@ public class CopyEngine
 
         if (cfg.SkipMigrated)
         {
-            var curve = await _curves.GetAsync(trade.Mint);
+            var curve = await _curves.GetAsync(mint);
             if (curve != null && curve.Complete)
             {
                 Emit(alias, trade, 0, "skipped: migrated");
@@ -73,37 +75,38 @@ public class CopyEngine
             return;
         }
 
-        if (cfg.Paper || _executor == null)
+        if (cfg.Paper || Executor == null)
         {
-            var fill = await _paper.BuyAsync(trade.Mint, solIn);
+            var fill = await _paper.BuyAsync(mint, solIn);
             if (!fill.Ok)
             {
                 Emit(alias, trade, 0, $"paper fail: {fill.Error}");
                 return;
             }
-            _positions.ApplyBuy(trade.Mint, fill.Tokens, solIn, trade.TokenAmount);
+            _positions.ApplyBuy(mint, fill.Tokens, solIn, trade.TokenAmount);
             Emit(alias, trade, fill.SolLamports / 1e9, $"paper buy {fill.Tokens / 1e6:0.##} tok @ {fill.PriceSol:0.########}");
             return;
         }
 
-        var (ok, err, sig) = await _executor.BuyAsync(trade.Mint, solIn, cfg.SlippageBps, cfg.PriorityFee);
+        var (ok, err, sig) = await Executor.BuyAsync(mint, solIn, cfg.SlippageBps, cfg.PriorityFee);
         if (!ok)
         {
             Emit(alias, trade, 0, $"buy error: {err}");
             return;
         }
         // real balance tracking is optimistic here, confirmed amounts come later
-        var q = await _paper.BuyAsync(trade.Mint, solIn);
-        _positions.ApplyBuy(trade.Mint, q?.Tokens ?? 0, solIn, trade.TokenAmount);
+        var q = await _paper.BuyAsync(mint, solIn);
+        _positions.ApplyBuy(mint, q?.Tokens ?? 0, solIn, trade.TokenAmount);
         Emit(alias, trade, solIn / 1e9, $"sent {Sig(sig)}");
     }
 
-    private async Task HandleSellAsync(LeaderTrade trade, LeaderConfig leader, string alias, BotConfig cfg)
+    private async Task HandleSellAsync(TradeEvent trade, LeaderConfig leader, string alias, BotConfig cfg)
     {
+        var mint = trade.Mint.Key;
         if (!cfg.CopySells)
             return;
 
-        var pos = _positions.Get(trade.Mint);
+        var pos = _positions.Get(mint);
         if (pos == null || pos.Tokens == 0)
             return;
 
@@ -111,35 +114,36 @@ public class CopyEngine
         if (tokens == 0)
             return;
 
-        if (cfg.Paper || _executor == null)
+        if (cfg.Paper || Executor == null)
         {
-            var fill = await _paper.SellAsync(trade.Mint, tokens);
+            var fill = await _paper.SellAsync(mint, tokens);
             if (!fill.Ok)
             {
                 Emit(alias, trade, 0, $"paper fail: {fill.Error}");
                 return;
             }
-            var pnl = _positions.ApplySell(trade.Mint, tokens, fill.SolLamports, trade.TokenAmount);
+            var pnl = _positions.ApplySell(mint, tokens, fill.SolLamports, trade.TokenAmount);
             Emit(alias, trade, fill.SolLamports / 1e9, $"paper sell pnl {pnl / 1e9:+0.####;-0.####}");
             return;
         }
 
         var fullExit = pos.Tokens == tokens;
-        var (ok, err, sig) = await _executor.SellAsync(trade.Mint, tokens, cfg.SlippageBps, cfg.PriorityFee, fullExit);
+        var (ok, err, sig) = await Executor.SellAsync(mint, tokens, cfg.SlippageBps, cfg.PriorityFee, fullExit);
         if (!ok)
         {
             Emit(alias, trade, 0, $"sell error: {err}");
             return;
         }
-        var q = await _paper.SellAsync(trade.Mint, tokens);
-        _positions.ApplySell(trade.Mint, tokens, q?.SolLamports ?? 0, trade.TokenAmount);
+        var q = await _paper.SellAsync(mint, tokens);
+        _positions.ApplySell(mint, tokens, q?.SolLamports ?? 0, trade.TokenAmount);
         Emit(alias, trade, 0, $"sent {Sig(sig)}");
     }
 
-    private void Emit(string alias, LeaderTrade trade, double ourSol, string status)
+    private void Emit(string alias, TradeEvent trade, double ourSol, string status)
     {
-        Logging.Log.Info($"copy [{alias}] {(trade.IsBuy ? "BUY " : "SELL")} {trade.Mint[..8]}... -> {status}");
-        Executed?.Invoke(new CopyRecord(DateTime.Now, alias, trade.IsBuy, trade.Mint, trade.SolAmount / 1e9, ourSol, status));
+        var mint = trade.Mint.Key;
+        Logging.Log.Info($"copy [{alias}] {(trade.IsBuy ? "BUY " : "SELL")} {mint[..8]}... -> {status}");
+        Executed?.Invoke(new CopyRecord(DateTime.Now, alias, trade.IsBuy, mint, trade.SolAmount / 1e9, ourSol, status));
     }
 
     private static string Sig(string? s) => string.IsNullOrEmpty(s) ? "tx" : s[..Math.Min(12, s.Length)] + "...";
