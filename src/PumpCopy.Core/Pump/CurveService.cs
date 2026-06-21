@@ -1,32 +1,21 @@
-using PumpCopy.Core.Solana;
-using Solnet.Wallet;
+using Solgrid.Pumpfun.Accounts;
+using Solgrid.Pumpfun.Client;
 
 namespace PumpCopy.Core.Pump;
 
+// thin adapter over the sdk client so the rest of core does not change shape
 public class CurveService
 {
-    private readonly RpcPool _rpc;
+    private readonly PumpClient _client;
 
-    public CurveService(RpcPool rpc)
+    public CurveService(PumpClient client)
     {
-        _rpc = rpc;
+        _client = client;
     }
 
-    public async Task<BondingCurveAccount?> GetAsync(string mint)
-    {
-        var curveAddr = PdaLookup.BondingCurve(new PublicKey(mint));
-        var res = await _rpc.GetAccountInfoAsync(curveAddr.Key);
-        if (!res.WasSuccessful || res.Result?.Value?.Data == null || res.Result.Value.Data.Count == 0)
-            return null;
+    public async Task<BondingCurve?> GetAsync(string mint)
+        => (await _client.GetCoinStateAsync(mint))?.Curve;
 
-        try
-        {
-            return BondingCurveAccount.Deserialize(Convert.FromBase64String(res.Result.Value.Data[0]));
-        }
-        catch (Exception ex)
-        {
-            Logging.Log.Warn($"curve decode {mint[..8]}: {ex.Message}");
-            return null;
-        }
-    }
+    public Task<CoinState?> GetStateAsync(string mint)
+        => _client.GetCoinStateAsync(mint);
 }

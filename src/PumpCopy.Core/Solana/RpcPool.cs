@@ -16,6 +16,7 @@ public class RpcPool
     private int _active;
 
     public string ActiveUrl => _urls.Count > 0 ? _urls[_active] : "";
+    public IRpcClient ActiveClient => _clients[_active];
     public long LastLatencyMs { get; private set; } = -1;
     public event Action<string>? Failover;
 

@@ -1,6 +1,9 @@
 using PumpCopy.Core.Config;
-using PumpCopy.Core.Pump;
 using PumpCopy.Core.Tracking;
+using Solgrid.Pumpfun.Accounts;
+using Solgrid.Pumpfun.Events;
+using Solgrid.Pumpfun.Math;
+using Solnet.Wallet;
 using Solnet.Wallet.Utilities;
 
 namespace PumpCopy.Core.Copy;
@@ -22,22 +25,22 @@ public class DemoFeed
     private readonly Random _rnd = new();
     private CancellationTokenSource? _cts;
 
-    public event Action<LeaderTrade, LeaderConfig>? Trade;
+    public event Action<TradeEvent, LeaderConfig>? Trade;
 
     public DemoFeed()
     {
         CurveProvider = m => Task.FromResult(GetCurve(m));
         for (int i = 0; i < 3; i++)
-            _mints[RandomMint()] = new SimMint();
+            _mints[RandomKey()] = new SimMint();
     }
 
-    public Func<string, Task<BondingCurveAccount?>> CurveProvider { get; }
+    public Func<string, Task<BondingCurve?>> CurveProvider { get; }
 
     public void Start(IEnumerable<LeaderConfig> leaders)
     {
         _leaders.AddRange(leaders.Where(l => l.Enabled));
         if (_leaders.Count == 0)
-            _leaders.Add(new LeaderConfig { Address = "demo-whale", Alias = "demo-whale" });
+            _leaders.Add(new LeaderConfig { Address = RandomKey(), Alias = "demo-whale" });
 
         _cts = new CancellationTokenSource();
         _ = LoopAsync(_cts.Token);
@@ -50,10 +53,10 @@ public class DemoFeed
         _cts = null;
     }
 
-    private BondingCurveAccount? GetCurve(string mint)
+    private BondingCurve? GetCurve(string mint)
     {
         return _mints.TryGetValue(mint, out var s)
-            ? new BondingCurveAccount { VirtualSolReserves = s.VSol, VirtualTokenReserves = s.VTok }
+            ? new BondingCurve { VirtualQuoteReserves = s.VSol, VirtualTokenReserves = s.VTok }
             : null;
     }
 
@@ -88,9 +91,9 @@ public class DemoFeed
         if (isBuy)
         {
             sol = (ulong)((_rnd.NextDouble() * 3 + 0.6) * 1e9);
-            tokens = CurveMath.QuoteBuyTokens(sim.VSol, sim.VTok, sol);
+            tokens = BondingMath.QuoteBuyTokens(sim.VSol, sim.VTok, sol);
             if (tokens == 0) return;
-            (sim.VSol, sim.VTok) = CurveMath.AfterBuy(sim.VSol, sim.VTok, sol, tokens);
+            (sim.VSol, sim.VTok) = BondingMath.AfterBuy(sim.VSol, sim.VTok, sol, tokens);
             sim.LeaderTokens += tokens;
         }
         else
@@ -98,26 +101,43 @@ public class DemoFeed
             bool full = _rnd.Next(100) < 30;
             tokens = full ? sim.LeaderTokens : sim.LeaderTokens * (ulong)_rnd.Next(20, 60) / 100;
             if (tokens == 0) return;
-            sol = CurveMath.QuoteSellSol(sim.VSol, sim.VTok, tokens);
-            (sim.VSol, sim.VTok) = CurveMath.AfterSell(sim.VSol, sim.VTok, sol, tokens);
+            sol = BondingMath.QuoteSellQuote(sim.VSol, sim.VTok, tokens);
+            (sim.VSol, sim.VTok) = BondingMath.AfterSell(sim.VSol, sim.VTok, sol, tokens);
             sim.LeaderTokens -= tokens;
         }
 
-        var trade = new LeaderTrade(
-            "demo-" + Guid.NewGuid().ToString("n")[..12],
-            leader.Address,
-            mint,
-            isBuy,
-            sol,
-            tokens,
-            sim.VSol,
-            sim.VTok,
-            DateTimeOffset.Now.ToUnixTimeSeconds());
+        var trade = new TradeEvent(
+            Mint: new PublicKey(mint),
+            SolAmount: sol,
+            TokenAmount: tokens,
+            IsBuy: isBuy,
+            User: new PublicKey(leader.Address),
+            Timestamp: DateTimeOffset.Now.ToUnixTimeSeconds(),
+            VirtualSolReserves: sim.VSol,
+            VirtualTokenReserves: sim.VTok,
+            RealSolReserves: 0,
+            RealTokenReserves: 0,
+            FeeRecipient: new PublicKey(new byte[32]),
+            FeeBasisPoints: 100,
+            Fee: 0,
+            Creator: new PublicKey(new byte[32]),
+            CreatorFeeBasisPoints: 0,
+            CreatorFee: 0,
+            TrackVolume: false,
+            CurrentSolVolume: 0,
+            IxName: isBuy ? "buy" : "sell",
+            MayhemMode: false,
+            Cashback: 0,
+            BuybackFee: 0,
+            QuoteMint: new PublicKey(new byte[32]),
+            QuoteAmount: sol,
+            VirtualQuoteReserves: sim.VSol,
+            RealQuoteReserves: 0);
 
         Trade?.Invoke(trade, leader);
     }
 
-    private string RandomMint()
+    private string RandomKey()
     {
         var bytes = new byte[32];
         _rnd.NextBytes(bytes);
