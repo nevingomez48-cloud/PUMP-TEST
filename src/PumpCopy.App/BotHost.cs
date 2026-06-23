@@ -5,6 +5,9 @@ using PumpCopy.Core.Copy;
 using PumpCopy.Core.Pump;
 using PumpCopy.Core.Solana;
 using PumpCopy.Core.Tracking;
+using Solgrid.Pumpfun.Client;
+using Solgrid.Pumpfun.Accounts;
+using Solgrid.Pumpfun.Events;
 using Solnet.Wallet;
 
 namespace PumpCopy.App;
@@ -54,8 +57,17 @@ public class BotHost
             Log.Info($"trader: {trader.PublicKey.Key[..8]}...");
         }
 
-        var curves = new CurveService(Pool);
-        Func<string, Task<BondingCurveAccount?>> curveSource = curves.GetAsync;
+        var pumpClient = new PumpClient(Pool.ActiveClient, trader);
+        Pool.Failover += _ =>
+        {
+            // sdk client holds a bare rpc reference, rebuild after failover
+            pumpClient = new PumpClient(Pool.ActiveClient, trader);
+            if (_engine != null)
+                _engine.Executor = trader == null ? null : new PumpExecutor(pumpClient);
+        };
+
+        var curves = new CurveService(pumpClient);
+        Func<string, Task<BondingCurve?>> curveSource = curves.GetAsync;
         if (Config.DemoFeed && Config.Paper)
         {
             _demo = new DemoFeed();
@@ -64,7 +76,7 @@ public class BotHost
         }
 
         var paper = new PaperBroker(curveSource);
-        ITradeExecutor? executor = trader == null ? null : new PumpExecutor(Pool, curves, trader);
+        ITradeExecutor? executor = trader == null ? null : new PumpExecutor(pumpClient);
 
         _engine = new CopyEngine(Config, Positions, paper, curves, executor);
         _engine.Executed += r => Record?.Invoke(r);
@@ -106,7 +118,7 @@ public class BotHost
         _store.Save(Config);
     }
 
-    private async Task SafeHandleAsync(LeaderTrade trade, LeaderConfig leader)
+    private async Task SafeHandleAsync(TradeEvent trade, LeaderConfig leader)
     {
         try
         {

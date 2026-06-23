@@ -1,6 +1,6 @@
 using PumpCopy.Core.Config;
-using PumpCopy.Core.Pump;
 using PumpCopy.Core.Solana;
+using Solgrid.Pumpfun.Events;
 using Solnet.Rpc.Messages;
 using Solnet.Rpc.Models;
 
@@ -18,7 +18,7 @@ public class WalletTrackerService
     private readonly CancellationTokenSource _cts = new();
     private WsFeed? _feed;
 
-    public event Action<LeaderTrade, LeaderConfig>? TradeDetected;
+    public event Action<TradeEvent, LeaderConfig>? TradeDetected;
     public event Action<bool>? ConnectionChanged;
 
     public bool Running => _feed != null;
@@ -106,9 +106,13 @@ public class WalletTrackerService
                 return;
             }
 
-            var mine = TradeDecoder.Decode(res.Result, sig)
-                .Where(t => string.Equals(t.Trader, leader, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            var mine = new List<TradeEvent>();
+            foreach (var line in res.Result.Meta?.LogMessages ?? Array.Empty<string>())
+            {
+                if (EventDecoder.DecodeLogLine(line) is TradeEvent t
+                    && string.Equals(t.User.Key, leader, StringComparison.OrdinalIgnoreCase))
+                    mine.Add(t);
+            }
 
             if (mine.Count == 0)
             {
@@ -121,7 +125,7 @@ public class WalletTrackerService
                 if (!_leaders.TryGetValue(leader, out var cfg))
                     continue;
 
-                Logging.Log.Info($"leader trade: {cfg.AliasOrAddr()} {(trade.IsBuy ? "BUY " : "SELL")} {(double)trade.SolAmount / 1e9:0.####} SOL mint={trade.Mint[..8]}...");
+                Logging.Log.Info($"leader trade: {cfg.AliasOrAddr()} {(trade.IsBuy ? "BUY " : "SELL")} {(double)trade.SolAmount / 1e9:0.####} SOL mint={trade.Mint.Key[..8]}...");
                 TradeDetected?.Invoke(trade, cfg);
             }
         }
