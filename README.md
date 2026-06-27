@@ -14,9 +14,8 @@ Here the key never leaves the machine and every fill is your own transaction.
 
 Built with .NET 8 / C# / WPF (hand-rolled dark theme, no ui kits), Solnet SDK
 (Solana.Rpc, Solana.Wallet, Solana.Programs 8.7.0) for rpc, websockets and tx
-building, direct pump.fun bonding-curve program integration (instruction
-layouts ported and fixed, Trade events decoded straight from tx logs),
-xUnit for the core tests.
+building, and our own Solgrid.Pumpfun SDK for pump.fun instructions (v1/v2 +
+PumpSwap), account types, Trade event decoding and trade routing.
 
 - tracks any number of leader wallets via websocket `logsSubscribe`, decodes
   pump.fun Trade events from tx logs (exact fills, not instruction limits)
@@ -101,8 +100,9 @@ From source:
 
 ## Known issues
 
-- migrated (PumpSwap) positions are not sold automatically yet, v0.1 only
-  skips migrated curves on entry; PumpSwap sells planned for v0.2
+- live execution and migrated-coin sells go through the companion SDK
+  Solgrid.Pumpfun (published separately) — the bot repo references it as a
+  sibling project on dev; release builds bundle it
 - live mode books positions optimistically at send time, not from on-chain
   balance diffs
 - public rpc websockets rate-limit hard; use a paid rpc if you track more

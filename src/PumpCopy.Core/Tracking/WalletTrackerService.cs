@@ -1,8 +1,10 @@
 using PumpCopy.Core.Config;
 using PumpCopy.Core.Solana;
+using Solgrid.Pumpfun.Client;
 using Solgrid.Pumpfun.Events;
 using Solnet.Rpc.Messages;
 using Solnet.Rpc.Models;
+using Solnet.Wallet;
 
 namespace PumpCopy.Core.Tracking;
 
@@ -12,7 +14,9 @@ public class WalletTrackerService
     private const int SeenCap = 4096;
 
     private readonly RpcPool _rpc;
+    private readonly PumpClient? _pump;
     private readonly Dictionary<string, LeaderConfig> _leaders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _poolMints = new();
     private readonly HashSet<string> _seen = new();
     private readonly LinkedList<string> _seenOrder = new();
     private readonly CancellationTokenSource _cts = new();
@@ -23,9 +27,10 @@ public class WalletTrackerService
 
     public bool Running => _feed != null;
 
-    public WalletTrackerService(RpcPool rpc)
+    public WalletTrackerService(RpcPool rpc, PumpClient? pump = null)
     {
         _rpc = rpc;
+        _pump = pump;
     }
 
     public async Task StartAsync(IEnumerable<LeaderConfig> leaders, string rpcUrl, string? proxy)
@@ -109,8 +114,14 @@ public class WalletTrackerService
             var mine = new List<TradeEvent>();
             foreach (var line in res.Result.Meta?.LogMessages ?? Array.Empty<string>())
             {
-                if (EventDecoder.DecodeLogLine(line) is TradeEvent t
-                    && string.Equals(t.User.Key, leader, StringComparison.OrdinalIgnoreCase))
+                var ev = EventDecoder.DecodeLogLine(line);
+                TradeEvent? t = ev switch
+                {
+                    TradeEvent te => te,
+                    AmmSwapEvent se => await MapAmmAsync(se),
+                    _ => null,
+                };
+                if (t != null && string.Equals(t.User.Key, leader, StringComparison.OrdinalIgnoreCase))
                     mine.Add(t);
             }
 
@@ -133,6 +144,28 @@ public class WalletTrackerService
         {
             Logging.Log.Dbg($"tracker process {sig}: {ex.Message}");
         }
+    }
+
+    // pumpswap events carry the pool, not the mint; resolve once per pool
+    private async Task<TradeEvent?> MapAmmAsync(AmmSwapEvent se)
+    {
+        if (_pump == null)
+            return null;
+
+        var poolKey = se.Pool.Key;
+        if (!_poolMints.TryGetValue(poolKey, out var mint))
+        {
+            var pool = await _pump.GetPoolAsync(se.Pool);
+            if (pool == null)
+                return null;
+            mint = pool.BaseMint.Key;
+            _poolMints[poolKey] = mint;
+        }
+
+        var zero = new PublicKey(new byte[32]);
+        return new TradeEvent(new PublicKey(mint), se.QuoteAmount, se.BaseAmount, se.IsBuy, se.User,
+            se.Timestamp, 0, 0, 0, 0, zero, 0, 0, zero, 0, 0, false, 0, "poolswap", false, 0, 0, zero,
+            se.QuoteAmount, 0, 0);
     }
 
     public async Task StopAsync()

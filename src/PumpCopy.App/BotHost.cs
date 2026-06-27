@@ -81,7 +81,7 @@ public class BotHost
         _engine = new CopyEngine(Config, Positions, paper, curves, executor);
         _engine.Executed += r => Record?.Invoke(r);
 
-        _tracker = new WalletTrackerService(Pool);
+        _tracker = new WalletTrackerService(Pool, pumpClient);
         _tracker.TradeDetected += (trade, leader) => _ = SafeHandleAsync(trade, leader);
         _tracker.ConnectionChanged += ok => ConnectionChanged?.Invoke(ok);
         await _tracker.StartAsync(Config.Leaders, Config.Rpcs[0], ProxyUrl());
