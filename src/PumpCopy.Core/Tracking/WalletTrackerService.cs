@@ -42,7 +42,9 @@ public class WalletTrackerService
         _feed.LogNotification += OnLogNotification;
         _feed.ConnectionChanged += ok => ConnectionChanged?.Invoke(ok);
 
-        _ = ConnectWithRetryAsync();
+        // subscriptions silently no-op while the socket is down, so the
+        // connect has to finish before we subscribe anyone
+        await ConnectWithRetryAsync();
 
         foreach (var addr in _leaders.Keys.ToList())
             await _feed.SubscribeLeaderAsync(addr);

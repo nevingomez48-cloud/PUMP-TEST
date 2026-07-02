@@ -14,6 +14,7 @@ public class WsFeed : IAsyncDisposable
     private readonly string _url;
     private readonly string? _proxy;
     private readonly Dictionary<string, SubscriptionState> _subs = new();
+    private readonly HashSet<string> _wanted = new();
     private readonly object _gate = new();
     private IStreamingRpcClient? _ws;
     private bool _disposing;
@@ -51,6 +52,7 @@ public class WsFeed : IAsyncDisposable
             _backoff = 2;
             Logging.Log.Info($"ws connected {_url}");
             ConnectionChanged?.Invoke(true);
+            await SubscribeWantedAsync();
             return true;
         }
         catch (Exception ex)
@@ -65,12 +67,18 @@ public class WsFeed : IAsyncDisposable
     {
         lock (_gate)
         {
+            _wanted.Add(address);
             if (_subs.ContainsKey(address)) return;
         }
 
         if (_ws == null || !IsConnected)
             return;
 
+        await SubscribeNowAsync(address);
+    }
+
+    private async Task SubscribeNowAsync(string address)
+    {
         var sub = await _ws.SubscribeLogInfoAsync(address, (state, value) =>
         {
             LogNotification?.Invoke(address, value);
@@ -78,6 +86,18 @@ public class WsFeed : IAsyncDisposable
 
         lock (_gate) _subs[address] = sub;
         Logging.Log.Info($"ws subscribed mentions={address[..Math.Min(8, address.Length)]}... state={sub.State}");
+    }
+
+    private async Task SubscribeWantedAsync()
+    {
+        List<string> snapshot;
+        lock (_gate) snapshot = _wanted.ToList();
+        foreach (var addr in snapshot)
+        {
+            lock (_gate) { if (_subs.ContainsKey(addr)) continue; }
+            try { await SubscribeNowAsync(addr); }
+            catch (Exception ex) { Logging.Log.Warn($"resubscribe {addr[..8]}: {ex.Message}"); }
+        }
     }
 
     public async Task UnsubscribeAllAsync()
