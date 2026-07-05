@@ -73,6 +73,10 @@ public partial class MainWindow : Window
         ModeBadge.Background = _host.Config.Paper ? WarnBrush : BuyBrush;
         VersionText.Text = "v" + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0");
         Log.Info("ui ready");
+
+        // headless runs and screenshot sessions
+        if (Environment.GetCommandLineArgs().Contains("--autostart"))
+            Dispatcher.BeginInvoke(new Action(() => OnStartClick(this, new RoutedEventArgs())));
     }
 
     private void RefreshStats()
