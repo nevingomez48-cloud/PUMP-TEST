@@ -43,7 +43,7 @@ public class PumpExecutor : ITradeExecutor
                 if (info == null) continue;
                 if (info.Error != null)
                 {
-                    Logging.Log.Warn($"{what}: tx {signature[..12]}... FAILED on chain: {info.Error}");
+                    Logging.Log.Warn($"{what}: tx {signature[..12]}... FAILED on chain: {System.Text.Json.JsonSerializer.Serialize(info.Error)}");
                     return;
                 }
                 if (info.ConfirmationStatus is "confirmed" or "finalized")
