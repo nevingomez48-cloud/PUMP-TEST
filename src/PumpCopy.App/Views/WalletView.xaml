@@ -14,6 +14,7 @@
             <Button Content="add key" Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center" Click="OnAddClick"/>
             <Button Content="remove" Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center" Click="OnRemoveClick"/>
             <Button Content="refresh balances" Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center" Click="OnRefreshClick"/>
+            <Button x:Name="SellAllButton" Content="sell all" Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center" Click="OnSellAllClick"/>
         </StackPanel>
 
         <DataGrid x:Name="WalletGrid" Grid.Row="1" ItemsSource="{Binding}" Margin="0,6,0,0">

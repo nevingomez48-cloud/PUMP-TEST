@@ -164,6 +164,19 @@ public partial class WalletView : UserControl
         }
     }
 
+    private async void OnSellAllClick(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show("Sell every pump token the trading wallet holds?", "PumpCopy",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        SellAllButton.IsEnabled = false;
+        SavedHint.Text = "selling...";
+        await _host.SellAllAsync();
+        SellAllButton.IsEnabled = true;
+        OnRefreshClick(sender, e);
+    }
+
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
         var c = _host.Config;

@@ -19,6 +19,7 @@ public class BotHost
     private WalletTrackerService? _tracker;
     private CopyEngine? _engine;
     private DemoFeed? _demo;
+    private PumpClient? _pumpClient;
 
     public BotConfig Config { get; private set; }
     public PositionStore Positions { get; } = new();
@@ -58,10 +59,12 @@ public class BotHost
         }
 
         var pumpClient = new PumpClient(Pool.ActiveClient, trader);
+        _pumpClient = pumpClient;
         Pool.Failover += _ =>
         {
             // sdk client holds a bare rpc reference, rebuild after failover
             pumpClient = new PumpClient(Pool.ActiveClient, trader);
+            _pumpClient = pumpClient;
             if (_engine != null)
                 _engine.Executor = trader == null ? null : new PumpExecutor(pumpClient);
         };
@@ -147,6 +150,61 @@ public class BotHost
             return null;
         }
     }
+
+    // dumps every pump coin the trading wallet still holds, migrated ones
+    // through the pool, curve ones with ata close on full exit
+    public async Task SellAllAsync()
+    {
+        if (_pumpClient == null || _executor() == null || Pool == null)
+        {
+            Log.Err("sell all: bot is not running in live mode");
+            return;
+        }
+
+        var trader = _pumpClient.Trader;
+        if (trader == null)
+            return;
+
+        var programs = new[] { "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" };
+        foreach (var prog in programs)
+        {
+            var res = await Pool.CallAsync(cl => cl.GetTokenAccountsByOwnerAsync(trader.PublicKey.Key, null, prog), "getTokenAccountsByOwner");
+            var accounts = res.Result?.Value ?? new List<Solnet.Rpc.Models.TokenAccount>();
+            foreach (var acc in accounts)
+            {
+                var info = acc.Account?.Data?.Parsed?.Info;
+                if (info == null)
+                    continue;
+                if (!ulong.TryParse(info.TokenAmount?.Amount, out var amount) || amount == 0)
+                    continue;
+                var mint = info.Mint;
+                if (mint == "So111111111111111111111111111112")
+                    continue;
+
+                var state = await _pumpClient.GetCoinStateAsync(mint);
+                if (state?.Curve == null)
+                {
+                    Log.Dbg($"sell all: {mint[..8]}... is not a pump coin, skipped");
+                    continue;
+                }
+
+                var exec = _executor();
+                if (exec == null)
+                    return;
+                var (ok, err, sig) = await exec.SellAsync(mint, amount, Config.SlippageBps, Config.PriorityFee, !state.Migrated);
+                Log.Info(ok
+                    ? $"sell all: {mint[..8]}... {amount / 1e6:0.######} tok -> {Sig(sig)}"
+                    : $"sell all: {mint[..8]}... failed: {err}");
+                await Task.Delay(500);
+            }
+        }
+
+        Log.Info("sell all: done");
+    }
+
+    private ITradeExecutor? _executor() => _engine?.Executor;
+
+    private static string Sig(string? s) => string.IsNullOrEmpty(s) ? "tx" : s[..Math.Min(12, s.Length)] + "...";
 
     public string? ProxyUrl()
         => Config.UseProxy && Config.Proxies.Count > 0
