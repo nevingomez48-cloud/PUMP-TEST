@@ -12,9 +12,22 @@ public class CopyEngine
     private readonly PaperBroker _paper;
     private readonly CurveService _curves;
     private readonly Random _rnd = new();
+    private readonly Dictionary<string, (ulong Tokens, ulong Sol)> _lastBuy = new();
+    private ITradeExecutor? _executor;
 
     public BotConfig Config { get; set; }
-    public ITradeExecutor? Executor { get; set; }
+
+    public ITradeExecutor? Executor
+    {
+        get => _executor;
+        set
+        {
+            _executor = value;
+            if (value != null)
+                value.TradeReverted += OnTradeReverted;
+        }
+    }
+
     public event Action<CopyRecord>? Executed;
 
     public CopyEngine(BotConfig cfg, PositionStore positions, PaperBroker paper, CurveService curves, ITradeExecutor? executor)
@@ -24,6 +37,19 @@ public class CopyEngine
         _paper = paper;
         _curves = curves;
         Executor = executor;
+    }
+
+    private void OnTradeReverted(string mint, ulong tokens, ulong sol, bool wasBuy)
+    {
+        if (wasBuy)
+        {
+            if (_lastBuy.TryGetValue(mint, out var lb))
+                _positions.RevertBuy(mint, lb.Tokens, lb.Sol);
+        }
+        else
+        {
+            _positions.RevertSell(mint);
+        }
     }
 
     public async Task HandleAsync(TradeEvent trade, LeaderConfig leader)
@@ -75,6 +101,16 @@ public class CopyEngine
             return;
         }
 
+        if (Executor != null)
+        {
+            var bal = await Executor.GetSolBalanceAsync();
+            if (bal < solIn + 5_000_000)
+            {
+                Emit(alias, trade, 0, $"skipped: wallet sol {bal / 1e9:0.####} < size + fees");
+                return;
+            }
+        }
+
         if (cfg.Paper || Executor == null)
         {
             var fill = await _paper.BuyAsync(mint, solIn);
@@ -96,6 +132,7 @@ public class CopyEngine
         }
         // real balance tracking is optimistic here, confirmed amounts come later
         var q = await _paper.BuyAsync(mint, solIn);
+        _lastBuy[mint] = (q?.Tokens ?? 0, solIn);
         _positions.ApplyBuy(mint, q?.Tokens ?? 0, solIn, trade.TokenAmount);
         Emit(alias, trade, solIn / 1e9, $"sent {Sig(sig)}");
     }
@@ -128,6 +165,18 @@ public class CopyEngine
         }
 
         var fullExit = pos.Tokens == tokens;
+        if (Executor != null)
+        {
+            // positions are optimistic; the chain is the truth
+            var actual = await Executor.GetTokenBalanceAsync(mint);
+            if (actual == 0)
+            {
+                Emit(alias, trade, 0, "skipped: no tokens on chain");
+                return;
+            }
+            if (tokens > actual) tokens = actual;
+            fullExit = tokens >= actual;
+        }
         var (ok, err, sig) = await Executor.SellAsync(mint, tokens, cfg.SlippageBps, cfg.PriorityFee, fullExit);
         if (!ok)
         {
