@@ -90,6 +90,6 @@ public class PumpExecutor : ITradeExecutor
                 return;
             }
         }
-        Logging.Log.Dbg($"{what}: tx {signature[..12]}... no confirmation seen");
+        Logging.Log.Warn($"{what}: tx {signature[..12]}... not confirmed in 20s — likely dropped by the rpc, check rpc order in Connection tab");
     }
 }
