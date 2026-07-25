@@ -41,6 +41,7 @@ public class BotConfig
 
     public bool Logging { get; set; } = true;
     public string LogLevel { get; set; } = "info";
+    public bool VerboseLogs { get; set; }
 
     public List<LeaderConfig> Leaders { get; set; } = new();
 

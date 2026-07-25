@@ -38,7 +38,17 @@ public partial class TradingView : UserControl
         LoggingCheck.IsChecked = c.Logging;
         LevelCombo.SelectedIndex = c.LogLevel switch { "dbg" => 0, "warn" => 2, "err" => 3, _ => 1 };
         DemoFeedCheck.IsChecked = c.DemoFeed;
+        VerboseCheck.IsChecked = c.VerboseLogs;
         _loading = false;
+    }
+
+    private void OnVerboseChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading || VerboseCheck == null)
+            return;
+        Core.Logging.Log.MinLevel = VerboseCheck.IsChecked == true
+            ? Core.Logging.LogLevel.Dbg
+            : LevelCombo.SelectedIndex switch { 0 => Core.Logging.LogLevel.Dbg, 2 => Core.Logging.LogLevel.Warn, 3 => Core.Logging.LogLevel.Err, _ => Core.Logging.LogLevel.Info };
     }
 
     private void OnSlippageChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -73,6 +83,7 @@ public partial class TradingView : UserControl
         c.Logging = LoggingCheck.IsChecked == true;
         c.LogLevel = LevelCombo.SelectedIndex switch { 0 => "dbg", 2 => "warn", 3 => "err", _ => "info" };
         c.DemoFeed = DemoFeedCheck.IsChecked == true;
+        c.VerboseLogs = VerboseCheck.IsChecked == true;
 
         _host.ApplyConfig(c);
         _host.SaveConfig();

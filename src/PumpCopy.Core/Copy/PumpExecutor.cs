@@ -72,7 +72,12 @@ public class PumpExecutor : ITradeExecutor
             {
                 var st = await _client.Rpc.GetSignatureStatusesAsync(new List<string> { signature });
                 var info = st.Result?.Value?.FirstOrDefault();
-                if (info == null) continue;
+                if (info == null)
+                {
+                    Logging.Log.Dbg($"{what}: poll {i}: not seen yet");
+                    continue;
+                }
+                Logging.Log.Dbg($"{what}: poll {i}: status={info.ConfirmationStatus} err={(info.Error == null ? "null" : "yes")}");
                 if (info.Error != null)
                 {
                     Logging.Log.Warn($"{what}: tx {signature[..12]}... FAILED on chain: {System.Text.Json.JsonSerializer.Serialize(info.Error)}");

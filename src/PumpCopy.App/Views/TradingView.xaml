@@ -100,6 +100,7 @@
                             </ComboBox>
                         </StackPanel>
                         <CheckBox x:Name="DemoFeedCheck" Content="demo feed (synthetic leader activity, paper only)"/>
+                        <CheckBox x:Name="VerboseCheck" Content="verbose debug logs (everything: quotes, tx build, polls)" Margin="0,8,0,0" Checked="OnVerboseChanged" Unchecked="OnVerboseChanged"/>
                     </StackPanel>
                 </Border>
             </Grid>

@@ -41,9 +41,10 @@ public class BotHost
         if (Running)
             return null;
 
-        Log.Init(min: ParseLevel(Config.LogLevel));
+        Log.Init(min: Config.VerboseLogs ? LogLevel.Dbg : ParseLevel(Config.LogLevel));
         Log.FileEnabled = Config.Logging;
-        Log.Info($"starting, mode={(Config.Paper ? "paper" : "live")}, leaders={Config.Leaders.Count(l => l.Enabled)}");
+        Solgrid.Pumpfun.SdkLog.OnTrace = m => Log.Dbg("[sdk] " + m);
+        Log.Info($"starting, mode={(Config.Paper ? "paper" : "live")}, leaders={Config.Leaders.Count(l => l.Enabled)}, verbose={Config.VerboseLogs}");
 
         Pool = new RpcPool(Config.Rpcs, ProxyUrl());
         if (!await Pool.ProbeAsync())
@@ -170,6 +171,7 @@ public class BotHost
         {
             var res = await Pool.CallAsync(cl => cl.GetTokenAccountsByOwnerAsync(trader.PublicKey.Key, null, prog), "getTokenAccountsByOwner");
             var accounts = res.Result?.Value ?? new List<Solnet.Rpc.Models.TokenAccount>();
+            Log.Dbg($"sell all: {prog[..8]}... returned {accounts.Count} token account(s)");
             foreach (var acc in accounts)
             {
                 var info = acc.Account?.Data?.Parsed?.Info;
@@ -178,6 +180,7 @@ public class BotHost
                 if (!ulong.TryParse(info.TokenAmount?.Amount, out var amount) || amount == 0)
                     continue;
                 var mint = info.Mint;
+                Log.Dbg($"sell all: mint={mint} amount={amount}");
                 if (mint == "So111111111111111111111111111112")
                     continue;
 

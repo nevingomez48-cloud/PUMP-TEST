@@ -125,5 +125,8 @@ public class RpcPool
         => CallAsync(cl => cl.GetTransactionAsync(signature, Commitment.Confirmed, 0), $"getTransaction({signature[..Math.Min(8, signature.Length)]})");
 
     public Task<RequestResult<string>> SendTransactionAsync(byte[] tx, bool skipPreflight = false)
-        => CallAsync(cl => cl.SendTransactionAsync(tx, skipPreflight, Commitment.Confirmed), "sendTransaction");
+    {
+        Logging.Log.Dbg($"sendTransaction via {ActiveUrl} len={tx.Length} skipPreflight={skipPreflight}");
+        return CallAsync(cl => cl.SendTransactionAsync(tx, skipPreflight, Commitment.Confirmed), "sendTransaction");
+    }
 }
