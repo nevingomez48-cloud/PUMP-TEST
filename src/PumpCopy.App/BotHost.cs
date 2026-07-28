@@ -156,20 +156,39 @@ public class BotHost
     // through the pool, curve ones with ata close on full exit
     public async Task SellAllAsync()
     {
-        if (_pumpClient == null || _executor() == null || Pool == null)
+        var wasRunning = Running;
+        if (wasRunning && _engine != null)
         {
-            Log.Err("sell all: bot is not running in live mode");
-            return;
+            _engine.Paused = true;
+            Log.Info("sell all: copying paused while selling");
         }
 
-        var trader = _pumpClient.Trader;
-        if (trader == null)
-            return;
+        RpcPool? tmpPool = null;
+        try
+        {
+            var exec = _engine?.Executor as PumpExecutor;
+            var client = exec?.Client;
+            if (exec == null || client == null)
+            {
+                tmpPool = new RpcPool(Config.Rpcs, ProxyUrl());
+                var trader = LoadTrader();
+                if (trader == null)
+                {
+                    Log.Err("sell all: no trading key loaded");
+                    return;
+                }
+                client = new PumpClient(tmpPool.ActiveClient, trader);
+                exec = new PumpExecutor(client);
+            }
+
+            var traderKey = client.Trader;
+            if (traderKey == null)
+                return;
 
         var programs = new[] { "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" };
         foreach (var prog in programs)
         {
-            var res = await Pool.CallAsync(cl => cl.GetTokenAccountsByOwnerAsync(trader.PublicKey.Key, null, prog), "getTokenAccountsByOwner");
+            var res = await tmpPoolOrActive(tmpPool).CallAsync(cl => cl.GetTokenAccountsByOwnerAsync(traderKey.PublicKey.Key, null, prog), "getTokenAccountsByOwner");
             var accounts = res.Result?.Value ?? new List<Solnet.Rpc.Models.TokenAccount>();
             Log.Dbg($"sell all: {prog[..8]}... returned {accounts.Count} token account(s)");
             foreach (var acc in accounts)
@@ -184,17 +203,14 @@ public class BotHost
                 if (mint == "So111111111111111111111111111112")
                     continue;
 
-                var state = await _pumpClient.GetCoinStateAsync(mint);
+                var state = await client.GetCoinStateAsync(mint);
                 if (state?.Curve == null)
                 {
                     Log.Dbg($"sell all: {mint[..8]}... is not a pump coin, skipped");
                     continue;
                 }
 
-                var exec = _executor();
-                if (exec == null)
-                    return;
-                var (ok, err, sig) = await exec.SellAsync(mint, amount, Config.SlippageBps, Config.PriorityFee, !state.Migrated);
+                var (ok, err, sig) = await exec.SellAsync(mint, amount, Config.SellSlippageBps, Config.PriorityFee, !state.Migrated);
                 Log.Info(ok
                     ? $"sell all: {mint[..8]}... {amount / 1e6:0.######} tok -> {Sig(sig)}"
                     : $"sell all: {mint[..8]}... failed: {err}");
@@ -203,7 +219,18 @@ public class BotHost
         }
 
         Log.Info("sell all: done");
+        }
+        finally
+        {
+            if (wasRunning && _engine != null)
+            {
+                _engine.Paused = false;
+                Log.Info("sell all: copying resumed");
+            }
+        }
     }
+
+    private RpcPool tmpPoolOrActive(RpcPool? tmp) => tmp ?? Pool!;
 
     private ITradeExecutor? _executor() => _engine?.Executor;
 
@@ -235,3 +262,4 @@ public class BotHost
         _ => LogLevel.Info,
     };
 }
+

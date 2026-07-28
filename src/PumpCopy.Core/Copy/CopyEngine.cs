@@ -13,9 +13,14 @@ public class CopyEngine
     private readonly CurveService _curves;
     private readonly Random _rnd = new();
     private readonly Dictionary<string, (ulong Tokens, ulong Sol)> _lastBuy = new();
+    private readonly Dictionary<string, SemaphoreSlim> _mintLocks = new();
+    private readonly Dictionary<string, (ulong Tokens, DateTime At)> _inFlightSells = new();
     private ITradeExecutor? _executor;
 
     public BotConfig Config { get; set; }
+
+    // sell-all and manual actions set this so copying stays out of the way
+    public bool Paused { get; set; }
 
     public ITradeExecutor? Executor
     {
@@ -54,6 +59,9 @@ public class CopyEngine
 
     public async Task HandleAsync(TradeEvent trade, LeaderConfig leader)
     {
+        if (Paused)
+            return;
+
         var cfg = Config;
         var alias = leader.AliasOrAddr();
 
@@ -143,6 +151,30 @@ public class CopyEngine
         if (!cfg.CopySells)
             return;
 
+        var lk = LockFor(mint);
+        await lk.WaitAsync();
+        try
+        {
+            await HandleSellCoreAsync(trade, leader, alias, cfg, mint);
+        }
+        finally
+        {
+            lk.Release();
+        }
+    }
+
+    private SemaphoreSlim LockFor(string mint)
+    {
+        lock (_mintLocks)
+        {
+            if (!_mintLocks.TryGetValue(mint, out var lk))
+                _mintLocks[mint] = lk = new SemaphoreSlim(1, 1);
+            return lk;
+        }
+    }
+
+    private async Task HandleSellCoreAsync(TradeEvent trade, LeaderConfig leader, string alias, BotConfig cfg, string mint)
+    {
         var pos = _positions.Get(mint);
         if (pos == null || pos.Tokens == 0)
             return;
@@ -164,25 +196,26 @@ public class CopyEngine
             return;
         }
 
-        var fullExit = pos.Tokens == tokens;
-        if (Executor != null)
+        // positions are optimistic; the chain is the truth, minus sells
+        // already in flight or two leader sells in a row double-dump us
+        var actual = await Executor.GetTokenBalanceAsync(mint);
+        if (_inFlightSells.TryGetValue(mint, out var infl) && (DateTime.Now - infl.At).TotalSeconds < 60)
+            actual = actual > infl.Tokens ? actual - infl.Tokens : 0;
+        if (actual == 0)
         {
-            // positions are optimistic; the chain is the truth
-            var actual = await Executor.GetTokenBalanceAsync(mint);
-            if (actual == 0)
-            {
-                Emit(alias, trade, 0, "skipped: no tokens on chain");
-                return;
-            }
-            if (tokens > actual) tokens = actual;
-            fullExit = tokens >= actual;
+            Emit(alias, trade, 0, "skipped: no free tokens on chain (sell in flight?)");
+            return;
         }
-        var (ok, err, sig) = await Executor.SellAsync(mint, tokens, cfg.SlippageBps, cfg.PriorityFee, fullExit);
+        if (tokens > actual) tokens = actual;
+        var fullExit = tokens >= actual;
+
+        var (ok, err, sig) = await Executor.SellAsync(mint, tokens, cfg.SellSlippageBps, cfg.PriorityFee, fullExit);
         if (!ok)
         {
             Emit(alias, trade, 0, $"sell error: {err}");
             return;
         }
+        _inFlightSells[mint] = (tokens, DateTime.Now);
         var q = await _paper.SellAsync(mint, tokens);
         _positions.ApplySell(mint, tokens, q?.SolLamports ?? 0, trade.TokenAmount);
         Emit(alias, trade, 0, $"sent {Sig(sig)}");

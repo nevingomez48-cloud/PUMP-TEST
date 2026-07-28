@@ -32,6 +32,7 @@ public partial class TradingView : UserControl
         MaxPosBox.Text = c.MaxPositions.ToString();
         MinLeaderBox.Text = c.MinLeaderSol.ToString(CultureInfo.InvariantCulture);
         DelayBox.Text = c.DelayMs.ToString();
+        SellSlipBox.Text = c.SellSlippageBps.ToString();
         CopySellsCheck.IsChecked = c.CopySells;
         SkipMigratedCheck.IsChecked = c.SkipMigrated;
 
@@ -77,6 +78,7 @@ public partial class TradingView : UserControl
         c.MaxPositions = Math.Max(1, ParseInt(MaxPosBox.Text, 5));
         c.MinLeaderSol = ParseDec(MinLeaderBox.Text, 0.5m);
         c.DelayMs = Math.Max(0, ParseInt(DelayBox.Text, 0));
+        c.SellSlippageBps = Math.Max(0, ParseInt(SellSlipBox.Text, 1000));
         c.CopySells = CopySellsCheck.IsChecked == true;
         c.SkipMigrated = SkipMigratedCheck.IsChecked == true;
 
@@ -97,3 +99,4 @@ public partial class TradingView : UserControl
     private static int ParseInt(string s, int def)
         => int.TryParse(s, out var v) ? v : def;
 }
+

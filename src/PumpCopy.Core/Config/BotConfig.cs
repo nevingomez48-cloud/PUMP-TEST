@@ -30,6 +30,7 @@ public class BotConfig
     public decimal FixedSol { get; set; } = 0.1m;
     public decimal Multiplier { get; set; } = 1.0m;
     public int SlippageBps { get; set; } = 500;
+    public int SellSlippageBps { get; set; } = 1000;
     public ulong PriorityFee { get; set; } = 100000;
 
     public int MaxPositions { get; set; } = 5;

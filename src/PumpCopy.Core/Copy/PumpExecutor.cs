@@ -9,6 +9,8 @@ public class PumpExecutor : ITradeExecutor
 {
     private readonly PumpClient _client;
 
+    public PumpClient Client => _client;
+
     public event Action<string, ulong, ulong, bool>? TradeReverted;
 
     public PumpExecutor(PumpClient client)

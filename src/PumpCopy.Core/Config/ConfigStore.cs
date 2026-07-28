@@ -62,6 +62,8 @@ public class ConfigStore
         if (cfg.Multiplier <= 0) cfg.Multiplier = 1.0m;
         if (cfg.SlippageBps < 0) cfg.SlippageBps = 0;
         if (cfg.SlippageBps > 9900) cfg.SlippageBps = 9900;
+        if (cfg.SellSlippageBps < 0) cfg.SellSlippageBps = 0;
+        if (cfg.SellSlippageBps > 9900) cfg.SellSlippageBps = 9900;
         if (cfg.MaxPositions < 1) cfg.MaxPositions = 1;
         if (cfg.DelayMs < 0) cfg.DelayMs = 0;
         cfg.Leaders ??= new List<LeaderConfig>();
@@ -75,3 +77,4 @@ public class ConfigStore
         if (cfg.TradingWallet < 0) cfg.TradingWallet = 0;
     }
 }
+
