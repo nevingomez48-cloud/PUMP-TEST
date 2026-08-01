@@ -92,7 +92,8 @@
                             </StackPanel>
                         </Grid>
                         <CheckBox x:Name="CopySellsCheck" Content="copy sells" Margin="0,0,0,6"/>
-                        <CheckBox x:Name="SkipMigratedCheck" Content="skip migrated curves"/>
+                        <CheckBox x:Name="SkipMigratedCheck" Content="skip migrated curves" Margin="0,0,0,6"/>
+                        <CheckBox x:Name="RepeatBuysCheck" Content="allow repeat buys into an open position (leader averaging)"/>
                     </StackPanel>
                 </Border>
 

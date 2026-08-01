@@ -37,6 +37,7 @@ public class BotConfig
     public decimal MinLeaderSol { get; set; } = 0.5m;
     public decimal MaxOurSol { get; set; } = 1.0m;
     public bool CopySells { get; set; } = true;
+    public bool RepeatBuys { get; set; }
     public bool SkipMigrated { get; set; } = true;
     public int DelayMs { get; set; }
 

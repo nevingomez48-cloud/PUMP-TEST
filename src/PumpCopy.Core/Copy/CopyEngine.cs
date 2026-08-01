@@ -53,7 +53,48 @@ public class CopyEngine
         }
         else
         {
+            // failed sell: free the in-flight clamp and get out of the bag now,
+            // waiting for the next leader sell costs real money
+            _inFlightSells.Remove(mint);
             _positions.RevertSell(mint);
+            _ = RetrySellAsync(mint);
+        }
+    }
+
+    private async Task RetrySellAsync(string mint)
+    {
+        try
+        {
+            if (Executor == null || Config.Paper || Paused)
+                return;
+            await Task.Delay(1500);
+            var lk = LockFor(mint);
+            await lk.WaitAsync();
+            try
+            {
+                var actual = await Executor.GetTokenBalanceAsync(mint);
+                if (actual == 0)
+                    return;
+                var slip = Math.Min(Config.SellSlippageBps * 2, 3000);
+                var (ok, err, sig) = await Executor.SellAsync(mint, actual, slip, Config.PriorityFee, true);
+                if (!ok)
+                {
+                    Logging.Log.Warn($"retry sell {mint[..8]}: {err}");
+                    return;
+                }
+                var q = await _paper.SellAsync(mint, actual);
+                _inFlightSells[mint] = (actual, DateTime.Now);
+                _positions.ApplySell(mint, actual, q?.SolLamports ?? 0, 0);
+                Logging.Log.Info($"retry sell {mint[..8]}: {actual / 1e6:0.######} tok -> {Sig(sig)}");
+            }
+            finally
+            {
+                lk.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.Log.Dbg($"retry sell {mint[..8]}: {ex.Message}");
         }
     }
 
@@ -100,6 +141,12 @@ public class CopyEngine
                 Emit(alias, trade, 0, "skipped: migrated");
                 return;
             }
+        }
+
+        if (!cfg.RepeatBuys && _positions.Get(mint) != null)
+        {
+            Emit(alias, trade, 0, "skipped: position already open (repeat buys off)");
+            return;
         }
 
         var solIn = SizeCalculator.BuySolLamports(cfg, leader, trade.SolAmount);

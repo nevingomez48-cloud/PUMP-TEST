@@ -34,6 +34,7 @@ public partial class TradingView : UserControl
         DelayBox.Text = c.DelayMs.ToString();
         SellSlipBox.Text = c.SellSlippageBps.ToString();
         CopySellsCheck.IsChecked = c.CopySells;
+        RepeatBuysCheck.IsChecked = c.RepeatBuys;
         SkipMigratedCheck.IsChecked = c.SkipMigrated;
 
         LoggingCheck.IsChecked = c.Logging;
@@ -80,6 +81,7 @@ public partial class TradingView : UserControl
         c.DelayMs = Math.Max(0, ParseInt(DelayBox.Text, 0));
         c.SellSlippageBps = Math.Max(0, ParseInt(SellSlipBox.Text, 1000));
         c.CopySells = CopySellsCheck.IsChecked == true;
+        c.RepeatBuys = RepeatBuysCheck.IsChecked == true;
         c.SkipMigrated = SkipMigratedCheck.IsChecked == true;
 
         c.Logging = LoggingCheck.IsChecked == true;
@@ -99,4 +101,5 @@ public partial class TradingView : UserControl
     private static int ParseInt(string s, int def)
         => int.TryParse(s, out var v) ? v : def;
 }
+
 
