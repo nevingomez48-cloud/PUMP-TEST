@@ -7,6 +7,7 @@ namespace PumpCopy.Core.Pump;
 public class CurveService
 {
     private readonly PumpClient _client;
+    private readonly Dictionary<string, (DateTime At, BondingCurve? Curve)> _cache = new();
 
     public CurveService(PumpClient client)
     {
@@ -14,7 +15,22 @@ public class CurveService
     }
 
     public async Task<BondingCurve?> GetAsync(string mint)
-        => (await _client.GetCoinStateAsync(mint))?.Curve;
+    {
+        lock (_cache)
+        {
+            if (_cache.TryGetValue(mint, out var hit) && (DateTime.Now - hit.At).TotalSeconds < 3)
+                return hit.Curve;
+        }
+
+        var curve = (await _client.GetCoinStateAsync(mint))?.Curve;
+        lock (_cache)
+        {
+            _cache[mint] = (DateTime.Now, curve);
+            if (_cache.Count > 256)
+                _cache.Clear();
+        }
+        return curve;
+    }
 
     public Task<CoinState?> GetStateAsync(string mint)
         => _client.GetCoinStateAsync(mint);

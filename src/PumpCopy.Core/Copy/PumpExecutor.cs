@@ -67,9 +67,9 @@ public class PumpExecutor : ITradeExecutor
     // operator sees them in the log and positions stay truthful
     private async Task ConfirmAsync(string signature, string what, Action revert)
     {
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 5; i++)
         {
-            await Task.Delay(2500);
+            await Task.Delay(3000);
             try
             {
                 var st = await _client.Rpc.GetSignatureStatusesAsync(new List<string> { signature });

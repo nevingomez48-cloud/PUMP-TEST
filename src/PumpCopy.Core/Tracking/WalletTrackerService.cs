@@ -99,7 +99,35 @@ public class WalletTrackerService
             }
         }
 
+        // logsSubscribe already carries the logs: decode here and skip the
+        // getTransaction round trip entirely, public rpcs rate-limit hard
+        var inline = new List<TradeEvent>();
+        foreach (var line in value?.Value?.Logs ?? Array.Empty<string>())
+        {
+            if (EventDecoder.DecodeLogLine(line) is TradeEvent t
+                && string.Equals(t.User.Key, leader, StringComparison.OrdinalIgnoreCase))
+                inline.Add(t);
+        }
+
+        if (inline.Count > 0)
+        {
+            _ = DispatchAsync(leader, inline);
+            return;
+        }
+
         _ = ProcessAsync(leader, sig);
+    }
+
+    private async Task DispatchAsync(string leader, List<TradeEvent> trades)
+    {
+        foreach (var trade in trades)
+        {
+            if (!_leaders.TryGetValue(leader, out var cfg))
+                continue;
+            Logging.Log.Info($"leader trade: {cfg.AliasOrAddr()} {(trade.IsBuy ? "BUY " : "SELL")} {(double)trade.SolAmount / 1e9:0.####} SOL mint={trade.Mint.Key[..8]}...");
+            TradeDetected?.Invoke(trade, cfg);
+        }
+        await Task.CompletedTask;
     }
 
     private async Task ProcessAsync(string leader, string sig)
