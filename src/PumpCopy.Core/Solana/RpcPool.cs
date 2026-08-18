@@ -19,7 +19,6 @@ public class RpcPool
     public string ActiveUrl => _urls.Count > 0 ? _urls[_active] : "";
     public IRpcClient ActiveClient => _clients[_active];
     public long LastLatencyMs { get; private set; } = -1;
-    public event Action<string>? Failover;
 
     public RpcPool(IEnumerable<string> urls, string? proxy = null)
     {
@@ -123,3 +122,4 @@ public class RpcPool
         return CallAsync(cl => cl.SendTransactionAsync(tx, skipPreflight, Commitment.Confirmed), "sendTransaction");
     }
 }
+

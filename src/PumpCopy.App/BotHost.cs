@@ -61,14 +61,6 @@ public class BotHost
 
         var pumpClient = new PumpClient(Pool.ActiveClient, trader);
         _pumpClient = pumpClient;
-        Pool.Failover += _ =>
-        {
-            // sdk client holds a bare rpc reference, rebuild after failover
-            pumpClient = new PumpClient(Pool.ActiveClient, trader);
-            _pumpClient = pumpClient;
-            if (_engine != null)
-                _engine.Executor = trader == null ? null : new PumpExecutor(pumpClient);
-        };
 
         var curves = new CurveService(pumpClient);
         Func<string, Task<BondingCurve?>> curveSource = curves.GetAsync;
@@ -262,4 +254,5 @@ public class BotHost
         _ => LogLevel.Info,
     };
 }
+
 

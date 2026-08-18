@@ -79,6 +79,8 @@ public class WsFeed : IAsyncDisposable
 
     private async Task SubscribeNowAsync(string address)
     {
+        if (_ws == null)
+            return;
         var sub = await _ws.SubscribeLogInfoAsync(address, (state, value) =>
         {
             LogNotification?.Invoke(address, value);
@@ -164,3 +166,4 @@ public class WsFeed : IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 }
+

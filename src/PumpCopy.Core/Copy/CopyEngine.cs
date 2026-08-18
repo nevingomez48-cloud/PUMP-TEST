@@ -224,7 +224,10 @@ public class CopyEngine
     {
         var pos = _positions.Get(mint);
         if (pos == null || pos.Tokens == 0)
+        {
+            Logging.Log.Dbg($"copy [{alias}] SELL {mint[..8]}... -> ignored: no open position in this mint");
             return;
+        }
 
         var tokens = SizeCalculator.SellTokens(trade, pos);
         if (tokens == 0)
