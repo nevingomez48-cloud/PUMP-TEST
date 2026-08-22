@@ -77,6 +77,9 @@ public class BotHost
         _engine = new CopyEngine(Config, Positions, paper, curves, executor);
         _engine.Executed += r => Record?.Invoke(r);
 
+        if (!Config.Paper)
+            await ReconstructPositionsAsync(pumpClient);
+
         _tracker = new WalletTrackerService(Pool, pumpClient);
         _tracker.TradeDetected += (trade, leader) => _ = SafeHandleAsync(trade, leader);
         _tracker.ConnectionChanged += ok => ConnectionChanged?.Invoke(ok);
@@ -141,6 +144,37 @@ public class BotHost
         {
             Log.Err($"key load: {ex.Message}");
             return null;
+        }
+    }
+
+    // positions live in memory; after a restart the chain still holds bags
+    // that copy-sells would otherwise ignore forever
+    private async Task ReconstructPositionsAsync(PumpClient client)
+    {
+        if (client.Trader == null || Pool == null)
+            return;
+
+        foreach (var prog in new[] { "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" })
+        {
+            var res = await Pool.CallAsync(cl => cl.GetTokenAccountsByOwnerAsync(client.Trader.PublicKey.Key, null, prog), "getTokenAccountsByOwner");
+            foreach (var acc in res.Result?.Value ?? new List<Solnet.Rpc.Models.TokenAccount>())
+            {
+                var info = acc.Account?.Data?.Parsed?.Info;
+                if (info == null || !ulong.TryParse(info.TokenAmount?.Amount, out var amount) || amount == 0)
+                    continue;
+                var mint = info.Mint;
+                if (mint == "So111111111111111111111111111112")
+                    continue;
+                if (Positions.Get(mint) != null)
+                    continue;
+
+                var state = await client.GetCoinStateAsync(mint);
+                if (state?.Curve == null)
+                    continue;
+
+                Positions.ApplyBuy(mint, amount, 0, amount);
+                Log.Info($"positions: reconstructed {mint[..8]}... {amount / 1e6:0.######} tok from chain (cost basis unknown)");
+            }
         }
     }
 
