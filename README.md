@@ -1,6 +1,6 @@
 # PumpCopy
 
-![PumpCopy](docs/screen.png)
+![PumpCopy](docs/screen-main.png)
 
 Copy trade bot for pump.fun on Solana. Windows GUI (.NET 8, WPF). Watches
 leader wallets on-chain and mirrors their bonding-curve buys and sells with
@@ -9,6 +9,9 @@ your own wallet, with sizing rules, filters and a paper mode.
 Built this because the existing copy tools were either telegram bots with
 custodial wallets or closed .exe files that want your private key over http.
 Here the key never leaves the machine and every fill is your own transaction.
+
+Quick start below; the full per-tab configuration guide with screenshots
+lives in [SETUP.md](SETUP.md).
 
 ## Features
 
@@ -53,18 +56,19 @@ PumpSwap), account types, Trade event decoding and trade routing.
 
 Release (self-contained, no runtime install needed):
 
-1. download `PumpCopy-win-x64-0.1.0.zip` from Releases
+1. download `PumpCopy-win-x64-0.2.0.zip` from Releases
 2. unpack anywhere, run `PumpCopy.App.exe`
 3. first start creates `config.json` next to the exe
-4. Config tab: set RPC 1 (and RPC 2 for failover), keep paper mode checked
-   for the first run, press save
+4. Connection tab: set RPC 1 (and more for failover), Trading tab: keep
+   paper mode checked for the first run, press save
 5. Main tab: add leader wallets, press START — you should see the feed move
 
 Going live:
 
-6. create a fresh wallet (see warning above), export its secret key, put it
-   into `keys.txt` next to the exe, one base58 key per line
-7. Config tab: uncheck paper mode, set your size / slippage / priority fee,
+6. create a fresh wallet (see warning above), Wallet tab: import .txt or
+   add key (one base58 secret per line), pick the trading wallet with the
+   radio, save
+7. Trading tab: uncheck paper mode, set your size / slippage / priority fee,
    save, START again
 
 From source:
@@ -91,8 +95,8 @@ From source:
   your copy lands two candles late
 - per-leader multiplier: 1.0 for proven wallets, 0.2-0.5 while you test a
   new one
-- keep "skip migrated curves" on in v0.1: the bot cannot sell on PumpSwap
-  yet, so entering migrated coins is donation
+- keep "skip migrated curves" on unless you want entries into graduated
+  coins: sells there go through PumpSwap and can slip more than on the curve
 - copy sells proportional means a leader trimming 30% trims 30% of your
   bag; leader dumping everything dumps everything
 - something looks wrong: set log level dbg in Config and read
@@ -103,8 +107,8 @@ From source:
 - live execution and migrated-coin sells go through the companion SDK
   Solgrid.Pumpfun (published separately) — the bot repo references it as a
   sibling project on dev; release builds bundle it
-- live mode books positions optimistically at send time, not from on-chain
-  balance diffs
+- live mode books positions optimistically at send time; on restart they are
+  reconstructed from chain, but cost basis of reconstructed bags is unknown
 - public rpc websockets rate-limit hard; use a paid rpc if you track more
   than a few wallets
 
