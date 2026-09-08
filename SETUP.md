@@ -1,155 +1,136 @@
-# PumpCopy — setup guide
+# PumpCopy setup
 
-Подробная инструкция по конфигурированию. Краткий гайд — в
-[README.md](README.md); здесь разобраны все вкладки и поля по скриншотам.
+Everything lives in `config.json` next to the exe and is edited from the app
+only: change fields, press `save` at the bottom right of the tab, `reload`
+pulls the last saved config back into the UI.
 
-Все настройки живут в `config.json` рядом с exe и редактируются только из
-приложения: изменил поля → нажал **save** в правой нижней части вкладки.
-`reload` возвращает значения из последнего сохранённого конфига.
-
----
-
-## Main — что происходит прямо сейчас
+## Main tab
 
 ![Main](docs/screen-main.png)
 
-- **Шапка**: версия, бейдж режима (PAPER / LIVE), индикатор состояния
-  (running / stopped / текст ошибки старта), кнопки START / STOP.
-- **Полоса статистики**: copied (сколько копий исполнено), skipped (фильтры
-  и гейты), errors (ошибки отправки/он-чейн), session pnl (PnL сессии в SOL).
-- **Leaders**: кого копируем. `on` — следить ли за кошельком; alias — имя для
-  логов и фида; wallet — адрес лидера (обрезан); copied / last — счётчик
-  копий и время последней. Кнопки add / remove: add открывает диалог
-  (alias, полный base58 адрес, multiplier — множитель размера копий для
-  этого лидера), remove удаляет выделенную строку.
-- **Live feed**: каждая сделка лидера и реакция бота: time, leader, side
-  (BUY аквамарином / SELL красным), mint (обрезан), leader SOL, our SOL и
-  status — самое важное поле: `sent <sig>`, `paper buy ...`,
+- header: version, mode badge (PAPER / LIVE), state (running / stopped /
+  startup error text), START / STOP
+- stats strip: copied, skipped, errors, session pnl in SOL
+- Leaders: who you copy. `on` = watch the wallet, alias = name for logs and
+  feed, wallet = leader address (truncated), copied / last = copy count and
+  last copy time. add opens a dialog (alias, full base58 address,
+  multiplier: size scaling for copies of this leader), remove deletes the
+  selected row
+- Live feed: every leader trade and the bot reaction: time, leader, side
+  (BUY aqua / SELL red), mint, leader SOL, our SOL, status. Status is the
+  column that matters: `sent <sig>`, `paper buy ...`,
   `skipped: leader size ... < min`, `skipped: wallet sol ... < size + fees`,
-  `skipped: position already open`, `buy error: ...` и т.д.
-- **Log**: живой лог (то же самое пишется в `logs/pumpcopy-*.log`).
-  autoscroll — прокрутка вниз, clear — очистить панель. Цвета: серый info,
-  аквамариновый сделки лидера/копии, жёлтый warn, красный err, тёмно-серый dbg
-  (виден только при verbose).
-- **Статус-бар**: rpc latency + активный url, ws state, открытые позиции,
-  session pnl.
+  `skipped: position already open`, `buy error: ...` and so on
+- Log: live log, the same lines go to `logs/pumpcopy-*.log`. autoscroll,
+  clear. Colors: gray info, aqua leader/copy trades, yellow warn, red err,
+  dark gray dbg (only with verbose on)
+- status bar: rpc latency + active endpoint, ws state, open positions,
+  session pnl
 
-Читайте статус-колонку фида и лог — это единственный источник правды о том,
-почему копия произошла или нет.
+The feed status column and the log are the only source of truth about why a
+copy happened or did not.
 
----
-
-## Wallet — ключи и балансы
+## Wallet tab
 
 ![Wallet](docs/screen-wallet.png)
 
-- **show keys**: по умолчанию приватники маскированы (`4roN****...****4pfi`).
-  Включайте только когда реально нужно сверить ключ, и не светите экран.
-- **import .txt**: импорт файла с ключами — по одному base58 secret (64 байта,
-  88 символов) на строку; поддерживаются json-массивы `[12,34,...]` из
-  solana-keygen; пустые строки и `#`-комментарии игнорируются.
-- **add key**: вставить один ключ вручную через диалог.
-- **remove**: удалить выделенную строку (ключ перезаписывается в keys.txt
-  после save).
-- **refresh balances**: опросить цепь и показать SOL-баланс каждого кошелька.
-- **sell all**: продать ВСЕ pump-токены выбранного торгового кошелька:
-  pre-migration монеты через bonding curve (с закрытием ATA на полном
-  выходе), мигрировавшие — через PumpSwap. Работает и при остановленном боте;
-  при запущенном копирование ставится на паузу на время распродажи и
-  снимается после. Требует подтверждения диалогом.
-- **trade** (радио): какой кошелёк торгует. Остальные лежат мёртвым грузом
-  (только балансы). Один торговый кошелёк на бота.
-- **save**: перезаписать `keys.txt` текущим списком и сохранить индекс
-  торгового кошелька в конфиг.
+- show keys: secrets are masked by default (`4roN****...****4pfi`). Turn it
+  on only when you need to verify a key, and not with someone looking at
+  your screen
+- import .txt: file with one base58 secret (64 bytes, 88 chars) per line;
+  solana-keygen json arrays `[12,34,...]` also work; blank lines and `#`
+  comments are ignored
+- add key: paste one key through a dialog
+- remove: delete the selected row (keys.txt is rewritten on save)
+- refresh balances: query chain, show SOL balance per wallet
+- sell all: sell every pump token held by the selected trading wallet:
+  pre-migration coins through the bonding curve (closes the ATA on a full
+  exit), migrated ones through PumpSwap. Works with the bot stopped; while
+  it runs, copying pauses for the dump and resumes after. Asks for
+  confirmation
+- trade (radio): which wallet trades. The rest just sit there, balances
+  only. One trading wallet per bot
+- save: rewrite `keys.txt` with the current list, store the trading wallet
+  index in config
 
-Правило из README ещё раз: только свежий кошелёк с деньгами, которые готовы
-потерять. Main-кошелёк сюда не кладём никогда.
-
----
-
-## Connection — rpc и прокси
+## Connection tab
 
 ![Connection](docs/screen-connection.png)
 
-- **RPC endpoints**: список; радио primary помечает основной (ws берётся из
-  него), остальные — пул для round-robin http-вызовов и фейловера.
-  - **add**: диалог с url; сразу делается probe (status/ms в таблице).
-  - **remove**: убрать выделенный.
-  - **check all**: прогнать probe по списку.
-  - **import list**: txt с url по одному на строку.
-  - Рекомендация: первым — публичный `https://api.mainnet-beta.solana.com`
-    (из него работает websocket), дальше 2-3 приватных ключа (alchemy и т.п.)
-    для разгрузки http: вызовы крутятся round-robin и лимиты мажутся по
-    эндпоинтам. Alchemy-ws не работает (подписка не подтверждается), Infura
-    Solana не отдаёт — не тратьте время.
-- **Proxy**: use proxy + список socks5. Формат строк (и импорта):
-  `socks5://host:port` или `socks5://user:pass@host:port`, по одной на строку.
-  Радио active выбирает рабочий прокси; check прогоняет probe через него
-  против первого rpc. Прокси применяется и к http, и к ws.
-- **save**: сохранить списки в конфиг.
+- RPC endpoints: the radio marks primary (the websocket connects through
+  it), the rest form a pool for round-robin http calls and failover
+  - `add`: dialog with the url, probes immediately (status/ms in the table)
+  - `remove`: drop the selected row
+  - `check all`: probe the whole list
+  - `import list`: txt file, one url per line
+  - what works: put public `https://api.mainnet-beta.solana.com` first,
+    that is where the websocket lives, then 2-3 private keys (alchemy etc)
+    for http load. Calls rotate across the pool so rate limits smear over
+    endpoints. Alchemy ws does not work (subscriptions never confirm) and
+    Infura does not serve Solana at all, do not waste time on either
+- Proxy: use proxy + socks5 list. Line format (also for import):
+  `socks5://host:port` or `socks5://user:pass@host:port`, one per line. The
+  radio picks the active one; check probes it against the first rpc. The
+  proxy covers both http and ws
+- save: store the lists in config
 
-Если в логе пошли `too many calls` / 429 — добавляйте эндпоинты в пул или
-ставьте приватный rpc первым; ws при этом продолжит жить с первого url.
+Seeing "too many calls" or 429 in the log: add endpoints to the pool or put
+a private rpc first. The websocket stays on endpoint #1 either way.
 
----
-
-## Trading — размеры, фильтры, логирование
+## Trading tab
 
 ![Trading](docs/screen-trading.png)
 
-Левая панель:
+Left side:
 
-- **paper mode**: симуляция филлов по живой кривой без ключей. Всегда
-  начинайте с неё.
-- **size mode**: `fixed SOL` — фиксированный размер копии; `follow leader` —
-  размер = SOL лидера × multiplier × mult лидера.
-- **priority fee**: micro-lamports за CU (low 50k / normal 100k / high 500k /
-  turbo 1M). Congestion в сети — ставьте выше, иначе копия опаздывает.
-- **fixed SOL / multiplier / max our SOL**: размер и его потолок на одну
-  копию.
-- **slippage (слайдер, %)**: допуск по цене на buys (и на sells, если не
-  задан отдельный).
-- **max positions**: сколько разных монет держим одновременно; новые входы
-  сверх — skipped.
-- **min leader SOL**: сделки лидера мельче — игнорируются (пыль и wash).
-- **delay ms**: случайная задержка перед копией (размазать вход).
-- **sell slippage bps**: отдельный допуск на sells (deфолт 1000 = 10%):
-  sells двигаются быстрее buys, держите его свободнее.
-- Ниже (не вошло в скрин): **copy sells**, **skip migrated curves**,
-  **allow repeat buys into an open position** — повторы входов в монету, где
-  уже есть позиция (усреднение лидера); по умолчанию выключены.
+- paper mode: simulated fills against the live curve, no keys needed.
+  Always start here
+- size mode: `fixed SOL`, or `follow leader` (leader SOL x multiplier x the
+  leader's own multiplier)
+- priority fee: micro-lamports per CU (low 50k / normal 100k / high 500k /
+  turbo 1M). Raise it when the network is congested or your copies lag
+- fixed SOL / multiplier / max our SOL: copy size and its cap
+- slippage slider (%): price tolerance for buys, and for sells unless sell
+  slippage is set
+- max positions: how many different mints you hold at once; entries beyond
+  that get skipped
+- min leader SOL: ignore smaller leader trades (dust, wash)
+- delay ms: random wait before copying
+- sell slippage bps: separate tolerance for sells (default 1000 = 10%);
+  sells move faster than buys, keep it looser
+- below the fold (not in the screenshot): copy sells, skip migrated curves,
+  allow repeat buys into an open position (averaging in with the leader),
+  all off by default
 
-Правая панель Logging:
+Right side, logging:
 
-- **write log files**: ротация по дням в `logs/`.
-- **level**: dbg / info / warn / err.
-- **demo feed**: синтетическая активность лидеров + виртуальные кривые,
-  работает только в paper: способ посмотреть пайплайн без денег и без сети.
-- **verbose debug logs**: всё — квоты, сборка транз (размеры, блокхэш),
-  send/poll-статусы, ws-упоминания. Включайте на время отладки: это тот
-  уровень, по которому диагностировались все инциденты дев-истории.
+- write log files: daily rotation into `logs/`
+- level: dbg / info / warn / err
+- demo feed: synthetic leader trades + virtual curves, paper mode only.
+  Lets you watch the whole pipeline with no money and no network
+- verbose debug logs: quotes, tx building (sizes, blockhash), send/poll
+  status, every ws mention. Turn it on while debugging; every incident in
+  the dev history was diagnosed from exactly this output
 
----
+## Behavior worth knowing
 
-## Поведение, которое стоит знать
+- positions book optimistically at send time; on restart they come back
+  from chain (`positions: reconstructed ...` in the log), reconstructed
+  bags have no cost basis
+- a failed sell retries after 1.5s with the full on-chain balance and
+  double sell slippage (`retry sell ...` in the log)
+- repeat leader buys into a mint you already hold are skipped unless repeat
+  buys is on
+- sell copies for mints you do not hold are ignored
+  (`ignored: no open position in this mint`, dbg level)
+- `skipped: wallet sol X < size + fees` is the balance gate: the wallet
+  holds less than the copy size + 0.005 SOL fees. Fund it or lower the size
+- migrated coins sell through PumpSwap; entries into them are controlled by
+  skip migrated
 
-- Позиции book'ятся оптимистично в момент отправки; при рестарте
-  восстанавливаются из цепи (`positions: reconstructed ...` в логе), cost
-  basis у восстановленных неизвестен.
-- Failed sell автоматически ретраится через 1.5с всем он-чейн балансом с
-  двойным sell slippage (`retry sell ...` в логе).
-- Повторный buy лидера в монету с открытой позицией скипается, пока не
-  включён repeat buys.
-- Sell-копия игнорируется, если позиции в монете нет (`ignored: no open
-  position in this mint` — dbg).
-- `skipped: wallet sol X < size + fees` — гейт баланса: на кошельке меньше,
-  чем размер копии + 0.005 SOL на комиссии. Положите SOL или уменьшите size.
-- Мигрировавшие монеты продаются через PumpSwap; вход в них регулируется
-  skip migrated.
+## Files next to the exe
 
-## Файлы рядом с exe
-
-- `config.json` — все настройки вкладок.
-- `keys.txt` — приватники торгового набора (base58 по строке).
-- `logs/pumpcopy-YYYYMMDD.log` — лог; `logs/crash.log` — редкие крахи и
-  unobserved-исключения (обычно socket-шум закрытия, не страшно).
+- `config.json`: all tab settings
+- `keys.txt`: trading wallet secrets, one base58 per line
+- `logs/pumpcopy-YYYYMMDD.log`: the log; `logs/crash.log`: rare crashes and
+  unobserved exceptions (mostly socket teardown noise, harmless)
