@@ -1,4 +1,4 @@
-# PumpCopy
+# Pumpfun Copy Trade
 
 Copy trade bot for shitcoin trades on [pump.fun](https://pump.fun/) (currently only Solana). It watches memecoin trades on whale addresses on-chain and mirrors their bonding-curve buys and sells from
 your own wallet.
